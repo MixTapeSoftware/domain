@@ -8,13 +8,21 @@
 //                                               (UserPromptSubmit hook)
 //   node domain-index.mjs --doctor              explains the setup and what is missing
 //
+// Three more commands answer from a local mirror of the four databases (a SQLite
+// file in the cache directory, see domain-store.mjs). They need Node 22.13 or later:
+//
+//   node domain-index.mjs search [<text>]       rows matching the text, best first
+//   node domain-index.mjs term <name>           a glossary row with the rows it links to
+//   node domain-index.mjs governing <path> [...] decisions and requirements for a file
+//
 // Flags: --stats      sizes and timings, on stderr
 //        --session ID session to read and write (hooks pass it on stdin)
 //        --config F   project config (default: nearest .domain/config.json)
 //        --force      delta: ask Notion even if the interval hasn't passed
+//        --type T, --status S, --context C, --limit N   search: narrow the rows
 //
 // The index points to pages; it never replaces them. Standard library only,
-// Node 18 or later. Every failure exits 0 so a session always starts.
+// Node 18 or later for the hooks. Every failure exits 0 so a session always starts.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -43,6 +51,7 @@ export const LABELS = {
   requirements: 'Requirements',
 };
 export const SPANS = 'Spans contexts';
+export const QUERY_MODES = ['search', 'term', 'governing'];
 const OUTSIDE = 'Outside the system';
 const NO_CONTEXT = 'No bounded context';
 const RETIRED = new Set(['Superseded', 'Deprecated', 'Dropped']);
@@ -55,6 +64,9 @@ const COLUMN = {
   replaces: 'Replaces',
   about: 'About',
   avoid: 'Avoid',
+  // Read for the local mirror only; the index doesn't print them.
+  refers: 'Refers to',
+  summary: 'Summary',
 };
 const REQUIRED = {
   glossary: ['title', 'bc', 'status', 'def', 'kind', 'replaces'],
@@ -410,6 +422,8 @@ function toRow(schema, page) {
     replaces: Array.isArray(replaces) ? replaces : text(replaces),
     about: ids(get('about')),
     avoid: text(get('avoid')),
+    refers: ids(get('refers')),
+    summary: text(get('summary')),
     edited: page.last_edited_time,
   };
 }
@@ -561,12 +575,12 @@ export function workOutContexts(cfg, cwd, notionNames) {
 export const estimateTokens = (text) => Math.ceil(text.length / CHARS_PER_TOKEN);
 const fits = (text, index) => text.length <= index.maxChars && estimateTokens(text) <= index.budgetTokens;
 const uidNumber = (uid) => Number(String(uid || '').split('-').pop()) || Number.MAX_SAFE_INTEGER;
-const byUid = (a, b) => uidNumber(a.uid) - uidNumber(b.uid) || a.title.localeCompare(b.title);
-const isLive = (row) => !RETIRED.has(row.status);
+export const byUid = (a, b) => uidNumber(a.uid) - uidNumber(b.uid) || a.title.localeCompare(b.title);
+export const isLive = (row) => !RETIRED.has(row.status);
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // max: null for no limit, 0 to leave the text out.
-function shorten(text, max) {
+export function shorten(text, max) {
   if (max == null || text.length <= max) return text;
   if (max <= 0) return '';
   const cut = text.slice(0, max);
@@ -722,6 +736,9 @@ export function render(state, level, notice) {
     countLines.push('No bounded context was worked out from the changed paths or the branch name.');
   }
   countLines.push(`Titles for a bounded context: ${cmd} context "<bounded context>"`);
+  if (state.mirror) {
+    countLines.push('The same script answers from a local copy of these databases: search "<text>" (narrow with --type, --status, --context), term "<name>" (a glossary row and the rows it links to), governing <path> (the decisions and requirements for a file).');
+  }
   add('counts', countLines);
 
   // Tier 2: titles for the bounded contexts in use
@@ -852,8 +869,12 @@ export async function runFull({ cfg, token, cwd, session }) {
   for (const name of Object.keys(cfg.boundedContexts)) {
     if (!names.some((n) => n.toLowerCase() === name.toLowerCase())) warnings.push(`the project config names "${name}", which isn't a Bounded context option in Notion.`);
   }
-  const state = { cfg, schemas, rows, ctx, warnings, now: checkedAt };
+  const store = await loadStore();
+  const state = { cfg, schemas, rows, ctx, warnings, now: checkedAt, mirror: Boolean(store) };
   const result = buildFull(state);
+  // The mirror is a convenience for search, term and governing, which sync it
+  // themselves when it's missing, so a failure here never costs the index.
+  await store?.writeMirror(cfg, { schemas, rows, at: checkedAt }).catch(() => {});
   if (session) {
     try {
       writeCache(cfg, session, {
@@ -862,6 +883,7 @@ export async function runFull({ cfg, token, cwd, session }) {
         level: result.level,
         ctx,
         warnings,
+        mirror: state.mirror,
         schemas,
         rows: Object.fromEntries(DATABASES.map((db) => [db, byId(rows[db])])),
         lines: lineMap(result.entries),
@@ -923,6 +945,10 @@ export async function runDelta({ cfg, token, session, force }) {
     return { text: first ? unavailableLine(err.message) : '', notion };
   }
   for (const [db, list] of changed) for (const r of list) cache.rows[db][r.id] = r;
+  if (changed.some(([, list]) => list.length)) {
+    const store = await loadStore();
+    await store?.updateMirror(cfg, Object.fromEntries(changed), { since, at: checkedAt }).catch(() => {});
+  }
   cache.lastCheck = checkedAt.toISOString();
   delete cache.lastAttempt;
   cache.unavailableNotified = false;
@@ -933,6 +959,7 @@ export async function runDelta({ cfg, token, session, force }) {
     ctx: cache.ctx,
     warnings: cache.warnings || [],
     now: checkedAt,
+    mirror: cache.mirror,
   };
   const { entries } = render(state, cache.level, null);
   const next = lineMap(entries);
@@ -950,6 +977,16 @@ export async function runDelta({ cfg, token, session, force }) {
     ...lines,
   ].join('\n');
   return { text, notion };
+}
+
+// The mirror needs node:sqlite, which older Node versions lack. null: carry on without it.
+async function loadStore() {
+  try {
+    const store = await import('./domain-store.mjs');
+    return (await store.loadSqlite()) ? store : null;
+  } catch {
+    return null;
+  }
 }
 
 const unavailableLine = (why) => `Domain index unavailable: ${why}. Use the Notion MCP to read the Glossary, Decisions, Open questions and Requirements.`;
@@ -1005,6 +1042,15 @@ export async function runDoctor({ cwd, args }) {
   } catch (err) {
     bad(`cache directory ${cfg.cacheDir} isn't writable: ${err.message}`);
   }
+  const store = await loadStore();
+  if (!store) note(`search, term and governing need Node 22.13 or later (this is ${process.versions.node}); the hooks work without them.`);
+  else {
+    const mirror = await store.openMirror(cfg);
+    if (mirror) {
+      ok(`local mirror for search, term and governing: ${mirror.count} rows, synced ${mirror.syncedAt}`);
+      mirror.db.close();
+    } else ok('no local mirror yet; the next full, search, term or governing makes it');
+  }
 
   if (token && !cfg.problems.length) {
     const notion = createNotion({ token, base: cfg.apiBase, timeoutMs: 10000, tokenEnv: cfg.tokenEnv });
@@ -1044,7 +1090,7 @@ export async function runDoctor({ cwd, args }) {
 // ------------------------------------------------------------------- main
 
 function parseArgs(argv) {
-  const args = { mode: null, names: [], stats: false, doctor: false, force: false, session: null, config: null };
+  const args = { mode: null, names: [], stats: false, doctor: false, force: false, session: null, config: null, type: null, status: null, context: null, limit: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--stats') args.stats = true;
@@ -1052,6 +1098,10 @@ function parseArgs(argv) {
     else if (a === '--force') args.force = true;
     else if (a === '--session') args.session = argv[++i];
     else if (a === '--config') args.config = path.resolve(argv[++i]);
+    else if (a === '--type') args.type = argv[++i];
+    else if (a === '--status') args.status = argv[++i];
+    else if (a === '--context') args.context = argv[++i];
+    else if (a === '--limit') args.limit = argv[++i];
     else if (!args.mode) args.mode = a;
     else args.names.push(a);
   }
@@ -1114,13 +1164,16 @@ async function main() {
     return;
   }
   const mode = args.mode || 'full';
-  if (!['full', 'context', 'delta'].includes(mode)) {
-    process.stderr.write(`Unknown mode "${mode}". Use full, context <bounded context…>, delta or --doctor.\n`);
+  // A hook stays silent when the project isn't set up; a command an agent ran always answers.
+  const query = QUERY_MODES.includes(mode);
+  const asked = query || mode === 'context';
+  if (!asked && !['full', 'delta'].includes(mode)) {
+    process.stderr.write(`Unknown mode "${mode}". Use full, context <bounded context…>, delta, search, term, governing or --doctor.\n`);
     return;
   }
   const file = args.config || findConfig(cwd);
   if (!file) {
-    if (mode === 'context') await write('No .domain/config.json here; run the domain skill\'s setup first.');
+    if (asked) await write('No .domain/config.json here; run the domain skill\'s setup first.');
     return; // not set up in this project: print nothing
   }
   let cfg;
@@ -1135,7 +1188,8 @@ async function main() {
     return;
   }
   const token = process.env[cfg.tokenEnv];
-  if (!token) {
+  // search, term and governing can still answer from a mirror made earlier.
+  if (!token && !query) {
     if (mode === 'context') await write(`$${cfg.tokenEnv} isn't set. Run --doctor for the setup, or query Notion through the MCP.`);
     return; // no token: print nothing
   }
@@ -1148,12 +1202,13 @@ async function main() {
   // Hard stop: whatever happens, give the session back within the timeout.
   const watchdog = setTimeout(() => {
     process.stdout.write(`${unavailableLine(`Notion didn't answer within ${cfg.index.timeoutMs / 1000} s`)}\n`, () => process.exit(0));
-  }, cfg.index.timeoutMs + (mode === 'context' ? 8000 : 250));
+  }, cfg.index.timeoutMs + (asked ? 8000 : 250));
 
   let result;
   try {
     if (mode === 'full') result = await runFull({ cfg, token, cwd, session });
     else if (mode === 'context') result = await runContext({ cfg, token, names: args.names });
+    else if (query) result = await (await import('./domain-store.mjs')).runQuery(mode, { cfg, token, cwd, args });
     else result = session ? await runDelta({ cfg, token, session, force: args.force }) : { text: '' };
   } catch (err) {
     clearTimeout(watchdog);

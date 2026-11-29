@@ -414,3 +414,154 @@ test('the cache lives in the user cache directory, one folder per project', () =
     }
   }
 });
+
+// ------------------------------------------------- search, term, governing
+
+// These read the local mirror. They get a mock of their own, since earlier tests edit rows.
+async function withMirror(work, project = {}) {
+  const own = createMock();
+  const ownBase = await own.listen();
+  try {
+    const dir = makeProject(project);
+    const ask = (args, opts = {}) => run(dir, args, { apiBase: ownBase, ...opts });
+    const change = (body) => fetch(ownBase.replace(/\/v1$/, '/__edit'), { method: 'POST', body: JSON.stringify(body) });
+    await work({ dir, ask, change });
+  } finally {
+    await own.close();
+  }
+}
+const DEAD = 'http://127.0.0.1:9/v1';
+const mirrorFor = (dir) => path.join(projectCacheDir(dir), 'mirror.db');
+
+test('search finds rows in all four databases, best match first, and filters narrow them', async () => {
+  await withMirror(async ({ ask }) => {
+    const out = (await ask(['search', 'refund'])).stdout;
+    assert.match(out, /^# Domain search: "refund"\nFrom the local copy of Notion, synced \d{4}-\d\d-\d\d \d\d:\d\d UTC\./);
+    assert.match(out, /^4 rows, best match first/m);
+    assert.match(out, /^- Glossary · Refund \(Proposed\) \[Payments\]: Money returned to a customer .* · [0-9a-f]{32}$/m);
+    assert.match(out, /^- Decision · ADR-5 Cancelling an order refunds it through Payments · Proposed · Not built \[Ordering, Payments\]: Order Cancelled triggers a Refund/m);
+    assert.match(out, /^- Open question · OQ-2 Who approves refunds/m);
+    assert.match(out, /^- Requirement · REQ-3 Refund a cancelled order automatically/m);
+
+    // Word endings don't matter, and rows with every word come before rows with one.
+    const two = (await ask(['search', 'cancelling orders', '--type', 'decisions'])).stdout.split('\n').filter((l) => l.startsWith('- '));
+    assert.match(two[0], /ADR-5 Cancelling an order/);
+    assert.ok(two.every((l) => l.startsWith('- Decision')));
+
+    const byId = (await ask(['search', 'adr-8'])).stdout;
+    assert.match(byId, /^1 row/m);
+    assert.match(byId, /ADR-8 Allow split shipments/);
+
+    const filtered = (await ask(['search', '--context', 'shipping', '--status', 'open'])).stdout;
+    assert.match(filtered, /^# Domain search: every row, Status open, Bounded context shipping/);
+    assert.deepEqual(filtered.match(/OQ-\d/g), ['OQ-1', 'OQ-4']);
+
+    const few = (await ask(['search', 'order', '--limit', '2'])).stdout;
+    assert.match(few, /^the first 2 of \d+ rows/m);
+    assert.equal(few.split('\n').filter((l) => l.startsWith('- ')).length, 2);
+
+    assert.match((await ask(['search', 'wibble'])).stdout, /Nothing matches\./);
+    assert.match((await ask(['search', 'x', '--type', 'bugs'])).stdout, /^Unknown --type "bugs"/);
+    assert.match((await ask(['search'])).stdout, /^Give text to search for/);
+  });
+});
+
+test('term gives a glossary row with the rows it links to, and redirects words to avoid', async () => {
+  await withMirror(async ({ ask }) => {
+    const order = (await ask(['term', 'order'])).stdout;
+    assert.match(order, /^## Order \(Agreed\) \[Ordering\] · [0-9a-f]{32}\nA customer's request to buy/m);
+    assert.match(order, /^Events:\n- Order Placed \(Event, Agreed\)[^\n]*\n- Order Cancelled[^\n]*\n- Order Shipped/m);
+    assert.match(order, /^Refers to:\n- Customer \(Role, Agreed\) \[Outside the system\]/m);
+    assert.match(order, /^Referred to by:\n- Cart /m);
+    assert.match(order, /^Decisions, requirements and open questions that use the word:$/m);
+    assert.match(order, /^- Decision · ADR-1 Orders can't change once placed/m);
+    assert.doesNotMatch(order, /One shipment per warehouse/, 'superseded decisions are left out');
+
+    const avoided = (await ask(['term', 'Trolley'])).stdout;
+    assert.match(avoided, /^"Trolley" is a word to avoid\. Use Cart\.$/m);
+    assert.match(avoided, /^## Cart \(Agreed\) \[Ordering\]\. Avoid: trolley/m);
+
+    const old = (await ask(['term', 'basket'])).stdout;
+    assert.match(old, /^## Basket \(Deprecated\) \[Ordering\] → use Cart/m);
+    assert.match(old, /^## Cart \(Agreed\)/m);
+    assert.match(old, /^Replaces:\n- Basket \(Deprecated\)/m);
+
+    const missing = (await ask(['term', 'shipments'])).stdout;
+    assert.match(missing, /^No glossary row is named "shipments"\.\nNearest rows:\n- Shipment \(Agreed\)/m);
+  });
+});
+
+test('governing lists the rows for a path, and says which pattern put it in a bounded context', async () => {
+  await withMirror(async ({ dir, ask }) => {
+    const out = (await ask(['governing', 'src/ordering/cancel.ts', 'README.md'])).stdout;
+    assert.match(out, /^src\/ordering\/cancel\.ts: bounded context Ordering \(matches src\/ordering\/\*\*\)\.$/m);
+    assert.match(out, /^README\.md: no bounded context in \.domain\/config\.json has a path pattern that matches it\.$/m);
+    assert.match(out, /^- ADR-1 Orders can't change once placed · Accepted · Built \[Ordering\]: An Order is fixed/m);
+    assert.match(out, /^- ADR-9 Store money as whole minor units · Accepted · Built \[Spans contexts\]/m);
+    assert.match(out, /^Requirements:\n- REQ-1 /m);
+    assert.match(out, /^Open questions:\n- OQ-1 /m);
+    assert.doesNotMatch(out, /ADR-8|REQ-4/, 'rows for other bounded contexts are left out');
+
+    // A path is read from where the command runs, and a folder counts as what's inside it.
+    const sub = (await ask(['governing', '../shipping'], { stdin: JSON.stringify({ cwd: path.join(dir, 'src', 'ordering') }) })).stdout;
+    assert.match(sub, /^src\/shipping: bounded context Shipping/m);
+    assert.match(sub, /ADR-8 Allow split shipments/);
+    assert.doesNotMatch(sub, /One shipment per warehouse/);
+
+    const none = (await ask(['governing', 'README.md'])).stdout;
+    assert.match(none, /^Listed: only rows that span contexts\./m);
+    assert.match(none, /ADR-9/);
+    assert.doesNotMatch(none, /ADR-1 /);
+  });
+});
+
+test('full makes the mirror, which then answers without Notion or a token', { skip: process.platform === 'win32' }, async () => {
+  await withMirror(async ({ dir, ask }) => {
+    const full = (await ask(['full'])).stdout;
+    assert.match(full, /search "<text>" \(narrow with --type, --status, --context\), term "<name>"/);
+    assert.equal(fs.statSync(mirrorFor(dir)).mode & 0o777, 0o600);
+
+    const offline = await ask(['search', 'cart', '--stats'], { apiBase: DEAD, token: null });
+    assert.match(offline.stdout, /- Glossary · Cart \(Agreed\)/);
+    assert.match(offline.stderr, /Notion: no requests/);
+    assert.match((await ask(['--doctor'])).stdout, /^ok {7}local mirror for search, term and governing: \d+ rows, synced /m);
+  });
+});
+
+test('an old mirror is refreshed, or used with a note when Notion is unreachable', async () => {
+  await withMirror(
+    async ({ ask, change }) => {
+      assert.match((await ask(['search', 'refund'])).stdout, /Refund \(Proposed\)/);
+      await change({ db: 'glossary', title: 'Refund', set: { Status: 'Agreed' } });
+      const stale = (await ask(['search', 'refund'], { apiBase: DEAD })).stdout;
+      assert.match(stale, /UTC \(not refreshed: Notion is unreachable \(ECONNREFUSED\)\)\./);
+      assert.match(stale, /Refund \(Proposed\)/);
+      assert.match((await ask(['search', 'refund'], { token: null })).stdout, /not refreshed: \$NOTION_TOKEN isn't set/);
+      assert.match((await ask(['search', 'refund'])).stdout, /Refund \(Agreed\)/);
+    },
+    { index: { deltaIntervalMinutes: 0 } },
+  );
+});
+
+test('with no mirror and no way to make one, the commands say why', async () => {
+  await withMirror(async ({ ask }) => {
+    const r = await ask(['term', 'cart'], { token: null });
+    assert.equal(r.status, 0);
+    assert.match(r.stdout, /^No local copy of the domain databases yet, and \$NOTION_TOKEN isn't set\./);
+    assert.match((await ask(['search', 'cart'], { apiBase: DEAD })).stdout, /^No local copy of the domain databases yet, and Notion is unreachable/);
+  });
+  const bare = fs.mkdtempSync(path.join(os.tmpdir(), 'domain-index-'));
+  assert.match((await run(bare, ['search', 'cart'])).stdout, /^No \.domain\/config\.json here/);
+});
+
+test('delta carries changed rows into the mirror', async () => {
+  await withMirror(async ({ dir, ask, change }) => {
+    const session = 'session-mirror';
+    await ask(['full'], { stdin: JSON.stringify({ session_id: session, cwd: dir }) });
+    await change({ db: 'glossary', title: 'Voucher', set: { Kind: 'Term', Status: 'Proposed', 'Bounded context': 'Payments', Definition: 'A code that takes money off an order.', 'Refers to': ['Order'] } });
+    assert.match((await ask(['delta', '--session', session, '--force'])).stdout, /Voucher/);
+    const out = (await ask(['term', 'voucher'], { apiBase: DEAD, token: null })).stdout;
+    assert.match(out, /^## Voucher \(Proposed\) \[Payments\]/m);
+    assert.match(out, /^Refers to:\n- Order \(Agreed\)/m);
+  });
+});

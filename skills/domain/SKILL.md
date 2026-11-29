@@ -22,6 +22,11 @@ The plugin's hooks put an index of the databases into each session: column names
 
 - The index points to pages; it doesn't replace them. Before acting on a decision or requirement, fetch its page by the ID at the end of its line.
 - To load the titles for another bounded context, run the command the index prints, for example `node "<plugin>/scripts/domain-index.mjs" context "Payments"`. The script sits at `../../scripts/domain-index.mjs` from this skill's folder.
+- The same script answers questions from a local copy of the four databases, which it keeps in step with Notion. They need Node 22.13 or later:
+  - `search "<text>"` lists matching rows from all four, best match first. Narrow with `--type` (glossary, decisions, questions, requirements), `--status` and `--context "<bounded context>"`; with a filter and no text it lists every row the filter allows.
+  - `term "<name>"` gives a glossary row with what it replaces, refers to and is referred to by, its events, and the decisions, requirements and open questions that use the word. A word in a row's Avoid, or a Deprecated term, leads to the term to use.
+  - `governing <path>` lists the live decisions, requirements and open questions for the bounded context a file belongs to, plus those that span contexts.
+- The local copy holds titles, definitions and summaries, not page bodies, and can be a few minutes behind Notion. It finds rows; it doesn't replace fetching the page before you act, or the Glossary query that confirms a term.
 - If the index says it's unavailable, or isn't there, query Notion through the MCP instead.
 - Never copy index content into memory files or the repository. It's regenerated each session, which is why it can't go stale. Memory may hold only a pointer: "the domain index is injected at session start".
 

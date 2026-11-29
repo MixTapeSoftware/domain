@@ -19,7 +19,7 @@ The plugin also ships hooks that put a short index of the databases into every a
 ## What you need
 
 - **The Notion MCP**, connected in your agent. Use Notion's hosted server (`https://mcp.notion.com/mcp`) or Notion's own plugin. The skill reads and writes Notion only through it. If it isn't connected, the skill says so and stops; it never falls back to local files.
-- **Node 18 or later**, for the index hooks. No packages to install: the script uses Node's standard library only.
+- **Node 18 or later**, for the index hooks, and Node 22.13 or later for the `search`, `term` and `governing` commands, which use Node's built-in SQLite. No packages to install: the script uses Node's standard library only.
 - **Optionally, a read-only Notion integration token** for the index hooks. Without it the hooks print nothing, and agents query Notion through the MCP instead.
 
 ## Install
@@ -93,6 +93,20 @@ node scripts/domain-index.mjs context Payments [...]  # tier 2 for the bounded c
 node scripts/domain-index.mjs delta                   # what changed since this session's last index
 node scripts/domain-index.mjs --doctor                # explains the setup and what's missing
 ```
+
+**Search, term and governing.** Three more commands let an agent ask for what the index left out, without a request to Notion each time. They need Node 22.13 or later; the hooks still run on Node 18.
+
+```sh
+node scripts/domain-index.mjs search "refund" [--type decisions] [--status Accepted] [--context Payments] [--limit 15]
+node scripts/domain-index.mjs term "Cart"                        # the row, the rows it links to, and where the word is used
+node scripts/domain-index.mjs governing src/ordering/cancel.ts   # decisions, requirements and open questions for a file
+```
+
+- `search` matches titles, unique IDs, definitions, summaries and words to avoid. Word endings don't matter ("cancelling" finds "cancelled"), rows with every word come before rows with any, and the title counts most. An ID such as `ADR-8` gives that one row.
+- `term` follows the Glossary's links one step: Replaces, About, Refers to and their other sides. A word listed under Avoid, or a Deprecated term, leads to the term to use.
+- `governing` maps each path to a bounded context with the globs in `.domain/config.json`, says which glob matched, and lists that bounded context's live rows plus those that span contexts.
+
+They read a local mirror: one SQLite file, `mirror.db`, beside the session caches. `full` rewrites it at session start and `delta` adds the rows it finds changed. A command that finds the mirror missing or older than the delta interval syncs it first. If Notion can't be reached, it answers from the mirror it has and says when that was synced. The mirror holds what the index reads (titles, statuses, definitions, summaries and links), never page bodies, so a page is still fetched by ID before acting on it.
 
 **Delta.** `delta` asks Notion at most once per interval (5 minutes by default), and only for rows edited since its last check. Within the interval it makes no request at all. It prints the lines that changed, or nothing. Per-session state lives outside every repository, in the user's cache directory:
 
@@ -195,6 +209,7 @@ claude plugin validate .
 ### Known limits
 
 - `delta` can't see a row moved to the trash, because Notion's query leaves trashed rows out. The next `full` (at session start, resume or compaction) drops it.
+- The local mirror holds only Open questions after a `full`, as the index does, and keeps a trashed row until the next `full` or sync.
 - Notion rounds `last_edited_time` to the minute, so `delta` looks back an extra minute and drops duplicates.
 - A Glossary set up before its rows linked to each other still works: the index reads Replaces as text or as a link, and leaves out what the missing columns would add. `--doctor` says so, and running setup again adds the columns.
 - Column descriptions, synced relation names and the unique ID prefixes are created through the Notion MCP's SQL-style schema tools. If a future MCP rejects one, setup says which property to add by hand.
@@ -207,7 +222,7 @@ claude plugin validate .
 .agents/plugins/      Codex marketplace
 skills/domain/        SKILL.md and references/ (schemas, setup, working rules, page templates, agent snippet)
 hooks/                hook configuration for each tool
-scripts/              domain-index.mjs
+scripts/              domain-index.mjs (index and hooks), domain-store.mjs (local mirror, search, term, governing)
 evals/recall/         recall cases and score.mjs
 test/                 mock Notion API, fixture, tests
 ```
