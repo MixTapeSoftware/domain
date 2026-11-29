@@ -18,7 +18,7 @@ The glossary, decisions, open questions and requirements of {PRODUCT} live in No
 | Requirements | {REQUIREMENTS_DB_URL} | {REQUIREMENTS_DS_ID} |
 
 Before naming anything in code (a class, type, table, field, event, endpoint or UI label), even in a one-line change:
-1. Query the Glossary for the concept, filtered by Bounded context to yours and Spans contexts, looking in Avoid as well as Term.
+1. Query the Glossary for the concept, filtered by Bounded context to yours, Spans contexts and Outside the system, looking in Avoid as well as Term.
 2. If an Agreed row exists, use the term exactly, in each layer's casing (Order Placed becomes OrderPlaced as an event and order_placed as a column). Don't shorten it, alias it or pluralize it differently. A word in a row's Avoid is never used: use that row's term.
 3. If only a Proposed row exists, use it and say in the PR that it's still Proposed.
 4. If no row exists, add one with Status Proposed, Kind, Bounded context, a one-sentence Definition in the user's frame, and Source Engineering. Link the glossary terms its Definition names in Refers to, and on an Event set About to the term it happens to. Then use it.

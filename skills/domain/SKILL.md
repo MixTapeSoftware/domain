@@ -29,7 +29,7 @@ The plugin's hooks put an index of the databases into each session: column names
 
 Before naming anything in code (a class, type, table, field, event, endpoint or UI label), even in a one-line change:
 
-1. Query the Glossary for the concept, filtered by Bounded context to the one you're working in and Spans contexts, and look in Avoid as well as Term: the word you had in mind may be one the team has ruled out. The index lists the current terms and their Avoid words; the query confirms the row's Status and Definition.
+1. Query the Glossary for the concept, filtered by Bounded context to the one you're working in, Spans contexts and Outside the system, and look in Avoid as well as Term: the word you had in mind may be one the team has ruled out. The index lists the current terms and their Avoid words; the query confirms the row's Status and Definition.
 2. If an Agreed row exists, use the term exactly, in each layer's casing: Order Placed becomes `OrderPlaced` as an event and `order_placed` as a column. Don't shorten it, alias it or pluralize it differently. If your word is in a row's Avoid, use that row's term. If it's a Deprecated row, use the row in its Replaced by.
 3. If only a Proposed row exists, use it and say in the PR that it's still Proposed.
 4. If no row exists, add one: Term, Status Proposed, Kind, Bounded context, a one-sentence Definition in the user's frame (what it means to the people who use the product, not how it's stored), Source Engineering, and its links (see "The Glossary's links"). Then use it.
