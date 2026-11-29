@@ -5,7 +5,7 @@ An index page, "Data models", with one child page per bounded context, each hold
 What goes on a data model page:
 
 - entities named with Glossary terms, never table names. A name that isn't in the Glossary yet gets a Proposed row first;
-- their relationships and cardinality, as a Mermaid `erDiagram`;
+- their relationships and cardinality, as a Mermaid `erDiagram`. The Glossary's Refers to links say only that two terms are connected; this page says how, and how many of each;
 - which bounded context owns each entity, and where an entity keeps only another bounded context's ID;
 - optionally, two columns under the diagram: "Built in the product" and, for a team replacing a legacy system, "In the legacy system".
 

@@ -18,11 +18,13 @@ The glossary, decisions, open questions and requirements of {PRODUCT} live in No
 | Requirements | {REQUIREMENTS_DB_URL} | {REQUIREMENTS_DS_ID} |
 
 Before naming anything in code (a class, type, table, field, event, endpoint or UI label), even in a one-line change:
-1. Query the Glossary for the concept, filtered by Bounded context.
-2. If an Agreed row exists, use the term exactly, in each layer's casing (Order Placed becomes OrderPlaced as an event and order_placed as a column). Don't shorten it, alias it or pluralize it differently.
+1. Query the Glossary for the concept, filtered by Bounded context, looking in Avoid as well as Term.
+2. If an Agreed row exists, use the term exactly, in each layer's casing (Order Placed becomes OrderPlaced as an event and order_placed as a column). Don't shorten it, alias it or pluralize it differently. A word in a row's Avoid is never used: use that row's term.
 3. If only a Proposed row exists, use it and say in the PR that it's still Proposed.
-4. If no row exists, add one with Status Proposed, Kind, Bounded context, a one-sentence Definition in the user's frame, and Source Engineering, then use it.
+4. If no row exists, add one with Status Proposed, Kind, Bounded context, a one-sentence Definition in the user's frame, and Source Engineering. Link the glossary terms its Definition names in Refers to, and on an Event set About to the term it happens to. Then use it.
 5. If a word covers two things the code must keep apart, add a Proposed row for each half, leave the original alone, and say so in the PR.
+
+Glossary links: before building on a term, fetch its row and follow Refers to, Referred to by and Events one step. Write in Avoid{LANGUAGE_COLUMNS} only what a person has told you.
 
 Boundaries: a bounded context's public interface uses only its own glossary. A word from another bounded context goes through a translation layer or an explicit mapping.{LEGACY_SENTENCE}
 
@@ -45,4 +47,4 @@ Don't:
 - mark anything Agreed or Accepted.
 ````
 
-`{LEGACY_SENTENCE}` is ` Legacy table and column names never become glossary rows.` when the team is replacing a legacy system, and empty otherwise. `{TRACKER_COLUMN}` is the name of the Requirements links column, for example "Linear tickets".
+`{LEGACY_SENTENCE}` is ` Legacy table and column names never become glossary rows.` when the team is replacing a legacy system, and empty otherwise. `{TRACKER_COLUMN}` is the name of the Requirements links column, for example "Linear tickets". `{LANGUAGE_COLUMNS}` names the Glossary's language columns, for example ` or Spanish`, and is empty when the product is shown in one language only.

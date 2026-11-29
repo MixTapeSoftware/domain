@@ -1,6 +1,6 @@
 ---
 name: domain
-description: Use before naming anything in code (a class, type, table, field, event, endpoint or UI label), even in a one-line change; when making a decision worth recording; when building something a decision or requirement describes; when a person asks to add or change a requirement; when raising an open question; or when asked to set up a glossary, decision log and requirements in Notion. The team's shared language, decisions, open questions and requirements live in four linked Notion databases (Glossary, Decisions, Open questions, Requirements); this skill reads them first and writes to them by the team's rules.
+description: Use before naming anything in code (a class, type, table, field, event, endpoint or UI label), even in a one-line change; when asking what a domain word means, what it's related to or which word to use for something; when making a decision worth recording; when building something a decision or requirement describes; when a person asks to add or change a requirement; when raising an open question; or when asked to set up a glossary, decision log and requirements in Notion. The team's shared language, decisions, open questions and requirements live in four linked Notion databases (Glossary, Decisions, Open questions, Requirements); this skill reads them first and writes to them by the team's rules.
 ---
 
 # Domain: shared language, decisions and requirements in Notion
@@ -18,7 +18,7 @@ This skill needs the Notion MCP. If its tools (search, fetch, create pages, quer
 
 ## The index in the session
 
-The plugin's hooks put an index of the databases into each session: column names and options read live from Notion, every Agreed and Proposed glossary term, every open question, counts per bounded context, and one line per decision and requirement for the bounded contexts you're working in. It updates as Notion changes.
+The plugin's hooks put an index of the databases into each session: column names and options read live from Notion, every Agreed and Proposed glossary term with the words to avoid for it and what each event is about, every open question, counts per bounded context, and one line per decision and requirement for the bounded contexts you're working in. It updates as Notion changes.
 
 - The index points to pages; it doesn't replace them. Before acting on a decision or requirement, fetch its page by the ID at the end of its line.
 - To load the titles for another bounded context, run the command the index prints, for example `node "<plugin>/scripts/domain-index.mjs" context "Payments"`. The script sits at `../../scripts/domain-index.mjs` from this skill's folder.
@@ -29,13 +29,35 @@ The plugin's hooks put an index of the databases into each session: column names
 
 Before naming anything in code (a class, type, table, field, event, endpoint or UI label), even in a one-line change:
 
-1. Query the Glossary for the concept, filtered by Bounded context. The index lists the current terms; the query confirms the row's Status and Definition.
-2. If an Agreed row exists, use the term exactly, in each layer's casing: Order Placed becomes `OrderPlaced` as an event and `order_placed` as a column. Don't shorten it, alias it or pluralize it differently.
+1. Query the Glossary for the concept, filtered by Bounded context, and look in Avoid as well as Term: the word you had in mind may be one the team has ruled out. The index lists the current terms and their Avoid words; the query confirms the row's Status and Definition.
+2. If an Agreed row exists, use the term exactly, in each layer's casing: Order Placed becomes `OrderPlaced` as an event and `order_placed` as a column. Don't shorten it, alias it or pluralize it differently. If your word is in a row's Avoid, use that row's term. If it's a Deprecated row, use the row in its Replaced by.
 3. If only a Proposed row exists, use it and say in the PR that it's still Proposed.
-4. If no row exists, add one: Term, Status Proposed, Kind, Bounded context, a one-sentence Definition in the user's frame (what it means to the people who use the product, not how it's stored), and Source Engineering. Then use it.
+4. If no row exists, add one: Term, Status Proposed, Kind, Bounded context, a one-sentence Definition in the user's frame (what it means to the people who use the product, not how it's stored), Source Engineering, and its links (see "The Glossary's links"). Then use it.
 5. If a word covers two things the code has to keep apart, add a Proposed row for each half, leave the original row alone, and say so in the PR. Product names the halves.
 
-A bounded context's public interface uses only its own glossary. A word from another bounded context goes through a translation layer or an explicit mapping. If the team is replacing a legacy system, its table and column names never become glossary rows.
+A bounded context's public interface uses only its own glossary. A word from another bounded context goes through a translation layer or an explicit mapping. A word that means the same thing in every bounded context is tagged Spans contexts, and each bounded context may use it. If the team is replacing a legacy system, its table and column names never become glossary rows.
+
+## The Glossary's links
+
+Glossary rows link to each other, so a term comes with what it's built from, what happens to it and what it replaced:
+
+- **Refers to** (other side: Referred to by): the other glossary rows its Definition names.
+- **About** (other side: Events): on an Event, the term it happens to. Order Placed is About Order, and Order's Events lists everything that happens to an order.
+- **Replaces** (other side: Replaced by): the Deprecated row this one replaces.
+- **Avoid**: other words people say for the same thing, which the code and the product don't use.
+- A column named after a language, such as "Spanish", when the product is shown in more than one: the word users see in that language.
+
+Before building on a term, fetch its row and follow Refers to, Referred to by and Events one step. That tells you what the term is built from, what depends on it and what happens to it, in one read of each row.
+
+Whenever you add a row or change a Definition:
+
+1. Link every glossary term the Definition names in Refers to. A domain word in the Definition that has no row gets a Proposed row first, as in a requirement.
+2. On an Event, set About to the term it happens to. If no term fits, leave it empty; don't add a term to fill it.
+3. Add a word to Avoid only when a person has said it means the same thing as the term. If you can't tell whether a word is another name for a term or a thing of its own, raise an open question. Don't settle it with a new row or an Avoid entry.
+4. Leave a language column empty unless a person gives you the word. Which word users see in another language is product's call.
+5. For a rename, the old word stays as a Deprecated row and the new row's Replaces links to it.
+
+The links say that two words are connected, and nothing more. Never add attributes, types or cardinality to the Glossary: how entities relate and how many of each is on the Data models pages, and the tables and columns are in the code.
 
 ## Decisions
 

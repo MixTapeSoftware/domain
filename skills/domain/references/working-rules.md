@@ -1,6 +1,6 @@
 # Working rules page
 
-Setup writes the content below to the "Working rules" page, a child of the dashboard. Replace `{PRODUCT}`, `{REVIEW}` (the team's review, for example "the weekly review") and `{TRACKER}` (for example "Linear"). If the team isn't replacing a legacy system, leave out the sentences marked *(legacy)*. Keep the wording plain: product people and engineers both read it.
+Setup writes the content below to the "Working rules" page, a child of the dashboard. Replace `{PRODUCT}`, `{REVIEW}` (the team's review, for example "the weekly review"), `{TRACKER}` (for example "Linear") and `{LANGUAGES}` (the names of the Glossary's language columns, for example "Spanish" or "Spanish, French"). If the team isn't replacing a legacy system, leave out the sentences marked *(legacy)*. If the product is shown in one language only, leave out the bullet marked *(languages)*. Keep the wording plain: product people and engineers both read it.
 
 ---
 
@@ -11,9 +11,13 @@ How the {PRODUCT} team keeps its shared language, decisions, open questions and 
 - One row per word, event or role, tagged with its bounded context. Product owns the glossary, and engineering is told about changes. A change is a row whose Status moved, never a quiet edit.
 - Anyone can add a Proposed row. The user's word wins when the user has one.
 - A row becomes Agreed only in {REVIEW}, with product and engineering present.
-- Renames are decisions. The old word stays as a Deprecated row with its date, the new row's Replaces points back to it, and Decision record links the decision.
+- Renames are decisions. The old word stays as a Deprecated row with its date, the new row's Replaces links to it, and Decision record links the decision.
 - One word, one concept. If a word covers two things the code has to keep apart, engineering splits it and product names the halves.
-- A bounded context's public interface uses only its own words. A word from another bounded context goes through a translation layer or an explicit mapping. *(legacy)* The legacy system's table and column names never become glossary rows.
+- A bounded context's public interface uses only its own words. A word from another bounded context goes through a translation layer or an explicit mapping. A word that means the same thing in every bounded context is tagged Spans contexts. *(legacy)* The legacy system's table and column names never become glossary rows.
+- Rows link to each other. Refers to links the other glossary rows a Definition names; a word in a Definition that has no row gets a Proposed row first. About links an Event to the term it happens to, so that term's Events lists everything that happens to it.
+- Avoid lists other words people say for the same thing, which the code and the product don't use. A word goes there only when a person has said it means the same thing. When nobody is sure whether a word is another name or a thing of its own, that's an open question. Two words for different things that get mixed up go in the Context map's "Words to keep apart", not here.
+- *(languages)* Each language column ({LANGUAGES}) holds the word users see in that language. Product decides it, and agents leave it empty unless a person gives them the word.
+- The Glossary says what words mean and how they're connected. It holds no attributes, types or cardinality: how entities relate is on the Data models pages, and the tables and columns are in the code.
 - This database is the only copy.
 
 ## Decisions

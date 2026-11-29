@@ -1,6 +1,8 @@
 // A made-up online-orders domain, used by the mock Notion server, the tests
 // and the recall eval. Rows are listed in creation order, so unique IDs
-// (ADR-1, OQ-1, REQ-1, …) follow the order below.
+// (ADR-1, OQ-1, REQ-1, …) follow the order below. A relation's third entry
+// names the database it links to, and rows give a relation's value as the
+// titles of the rows it links to; the mock turns them into page IDs.
 
 export const BOUNDED_CONTEXTS = ['Catalog', 'Ordering', 'Payments', 'Shipping'];
 
@@ -19,12 +21,18 @@ export const SCHEMAS = {
     properties: [
       ['Term', 'title'],
       ['Kind', 'select', ['Term', 'Event', 'Role']],
-      ['Bounded context', 'select', bc('Outside the system')],
+      ['Bounded context', 'select', bc('Spans contexts', 'Outside the system')],
       ['Definition', 'rich_text'],
+      ['Refers to', 'relation', 'glossary'],
+      ['Referred to by', 'relation', 'glossary'],
+      ['About', 'relation', 'glossary'],
+      ['Events', 'relation', 'glossary'],
+      ['Avoid', 'rich_text'],
       ['Status', 'status', ['Proposed', 'Agreed', 'Deprecated']],
       ['Source', 'select', ['Interview', 'Product', 'Engineering', 'Event storming', 'Backlog']],
-      ['Replaces', 'rich_text'],
-      ['Decision record', 'relation'],
+      ['Replaces', 'relation', 'glossary'],
+      ['Replaced by', 'relation', 'glossary'],
+      ['Decision record', 'relation', 'decisions'],
       ['Changed by', 'last_edited_by'],
       ['Changed on', 'last_edited_time'],
     ],
@@ -90,21 +98,22 @@ export const SCHEMAS = {
 
 export const ROWS = {
   glossary: [
-    { Term: 'Product', Kind: 'Term', 'Bounded context': 'Catalog', Status: 'Agreed', Definition: 'Something the shop sells, with a name, a price and a stock level.' },
-    { Term: 'Stock level', Kind: 'Term', 'Bounded context': 'Catalog', Status: 'Agreed', Definition: 'How many of a product the shop can sell right now.' },
+    { Term: 'Product', Kind: 'Term', 'Bounded context': 'Catalog', Status: 'Agreed', Definition: 'Something the shop sells, with a name, a price and a stock level.', 'Refers to': ['Stock level'] },
+    { Term: 'Stock level', Kind: 'Term', 'Bounded context': 'Catalog', Status: 'Agreed', Definition: 'How many of a product the shop can sell right now.', 'Refers to': ['Product'] },
     { Term: 'Basket', Kind: 'Term', 'Bounded context': 'Ordering', Status: 'Deprecated', Definition: 'Old word for the products a customer has picked.' },
-    { Term: 'Cart', Kind: 'Term', 'Bounded context': 'Ordering', Status: 'Agreed', Replaces: 'Basket', Definition: 'The products a customer has picked but not yet ordered.' },
-    { Term: 'Order', Kind: 'Term', 'Bounded context': 'Ordering', Status: 'Agreed', Definition: "A customer's request to buy one or more products, made at checkout." },
-    { Term: 'Order line', Kind: 'Term', 'Bounded context': 'Ordering', Status: 'Agreed', Definition: 'One product and its quantity within an order.' },
-    { Term: 'Order Placed', Kind: 'Event', 'Bounded context': 'Ordering', Status: 'Agreed', Definition: 'Recorded when a customer confirms checkout and the order exists.' },
-    { Term: 'Order Cancelled', Kind: 'Event', 'Bounded context': 'Ordering', Status: 'Proposed', Definition: 'Recorded when an order is cancelled before it ships.' },
-    { Term: 'Payment', Kind: 'Term', 'Bounded context': 'Payments', Status: 'Agreed', Definition: 'Money a customer pays for an order.' },
-    { Term: 'Payment Captured', Kind: 'Event', 'Bounded context': 'Payments', Status: 'Agreed', Definition: "Recorded when the money is taken from the customer's card." },
-    { Term: 'Refund', Kind: 'Term', 'Bounded context': 'Payments', Status: 'Proposed', Definition: 'Money returned to a customer for all or part of an order.' },
-    { Term: 'Shipment', Kind: 'Term', 'Bounded context': 'Shipping', Status: 'Agreed', Definition: "A parcel that leaves the warehouse with some or all of an order's lines." },
-    { Term: 'Order Shipped', Kind: 'Event', 'Bounded context': 'Shipping', Status: 'Agreed', Definition: 'Recorded when the first shipment for an order leaves the warehouse.' },
+    { Term: 'Cart', Kind: 'Term', 'Bounded context': 'Ordering', Status: 'Agreed', Replaces: ['Basket'], Avoid: 'trolley', Definition: 'The products a customer has picked but not yet ordered.', 'Refers to': ['Product', 'Customer', 'Order'] },
+    { Term: 'Order', Kind: 'Term', 'Bounded context': 'Ordering', Status: 'Agreed', Definition: "A customer's request to buy one or more products, made at checkout.", 'Refers to': ['Customer', 'Product'] },
+    { Term: 'Order line', Kind: 'Term', 'Bounded context': 'Ordering', Status: 'Agreed', Avoid: 'item, line item', Definition: 'One product and its quantity within an order.', 'Refers to': ['Product', 'Order'] },
+    { Term: 'Order Placed', Kind: 'Event', 'Bounded context': 'Ordering', Status: 'Agreed', Definition: 'Recorded when a customer confirms checkout and the order exists.', About: ['Order'] },
+    { Term: 'Order Cancelled', Kind: 'Event', 'Bounded context': 'Ordering', Status: 'Proposed', Definition: 'Recorded when an order is cancelled before it ships.', About: ['Order'] },
+    { Term: 'Payment', Kind: 'Term', 'Bounded context': 'Payments', Status: 'Agreed', Definition: 'Money a customer pays for an order.', 'Refers to': ['Money', 'Customer', 'Order'] },
+    { Term: 'Payment Captured', Kind: 'Event', 'Bounded context': 'Payments', Status: 'Agreed', Definition: "Recorded when the money is taken from the customer's card.", About: ['Payment'] },
+    { Term: 'Refund', Kind: 'Term', 'Bounded context': 'Payments', Status: 'Proposed', Definition: 'Money returned to a customer for all or part of an order.', 'Refers to': ['Money', 'Customer', 'Order'] },
+    { Term: 'Shipment', Kind: 'Term', 'Bounded context': 'Shipping', Status: 'Agreed', Definition: "A parcel that leaves the warehouse with some or all of an order's lines.", 'Refers to': ['Order', 'Order line'] },
+    { Term: 'Order Shipped', Kind: 'Event', 'Bounded context': 'Shipping', Status: 'Agreed', Definition: 'Recorded when the first shipment for an order leaves the warehouse.', About: ['Order', 'Shipment'] },
+    { Term: 'Money', Kind: 'Term', 'Bounded context': 'Spans contexts', Status: 'Agreed', Definition: 'An amount in one currency, the same in every part of the shop.' },
     { Term: 'Customer', Kind: 'Role', 'Bounded context': 'Outside the system', Status: 'Agreed', Definition: 'A person who buys from the shop.' },
-    { Term: 'Picker', Kind: 'Role', 'Bounded context': 'Outside the system', Status: 'Proposed', Definition: "A warehouse worker who collects an order's products from the shelves." },
+    { Term: 'Picker', Kind: 'Role', 'Bounded context': 'Outside the system', Status: 'Proposed', Definition: "A warehouse worker who collects an order's products from the shelves.", 'Refers to': ['Order', 'Product'] },
   ],
   decisions: [
     { Decision: "Orders can't change once placed", Status: 'Accepted', Built: 'Built', 'Bounded context': ['Ordering'], Summary: 'An Order is fixed after Order Placed; changes are a cancellation and a new order.' },

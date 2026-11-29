@@ -20,12 +20,12 @@ Ask for these in one message, and wait for the answers:
 4. **Their issue tracker**, which names the Requirements links column: "Linear tickets", "Jira issues", "GitHub issues", or "Tracker links" if they have none.
 5. **Whether they're replacing a legacy system.** If they are, the Requirements Source column gets a "Legacy system" option, the Data models pages get an "In the legacy system" column, and the rules mention the translation layer.
 
-Also ask, or use these defaults if they don't mind: what their regular glossary review is called ("the weekly review"), and which code paths belong to each bounded context (for the project config; propose globs from the repository's folders, such as `src/billing/**`, and let them confirm).
+Also ask, or use these defaults if they don't mind: what their regular glossary review is called ("the weekly review"); which languages people see the product in besides the one the glossary is written in (none), because each gets a Glossary column for the word users see in it; and which code paths belong to each bounded context (for the project config; propose globs from the repository's folders, such as `src/billing/**`, and let them confirm).
 
 ## 2. Find what already exists
 
 1. Fetch the parent page. Look for a child page titled "{Product} domain". If there's none, search for that title and check whether a result's parent is the parent page.
-2. If the dashboard exists, fetch it. Its children tell you which of these exist already: databases titled Glossary, Decisions, Open questions and Requirements; pages titled Working rules, Context map and Data models. Fetch each database you find to get its data source ID, and check its schema against `schemas.md` (see "Checking a database" there). Add missing properties with `ADD COLUMN`; report other differences rather than changing them.
+2. If the dashboard exists, fetch it. Its children tell you which of these exist already: databases titled Glossary, Decisions, Open questions and Requirements; pages titled Working rules, Context map and Data models. Fetch each database you find to get its data source ID, and check its schema against `schemas.md` (see "Checking a database" there). Add missing properties with `ADD COLUMN`; report other differences rather than changing them. A Glossary without Refers to, About and Avoid comes from an earlier setup: follow "A Glossary from an earlier setup" in `schemas.md`, which asks the person before it changes Replaces.
 3. Note what's missing. Everything below runs only for what's missing. If nothing is missing, go straight to step 8.
 
 ## 3. Create the dashboard
@@ -38,7 +38,7 @@ The rest of its content comes in step 7, once the databases and pages exist.
 
 ## 4. Create the databases
 
-Follow `schemas.md` exactly: create Decisions, Glossary, Requirements and Open questions in that order, each with the dashboard as parent, then add Decisions' self-relations and the Requirements rollup. Use the title and description given there for each database. Keep each data source ID (`collection://…`) and each database URL.
+Follow `schemas.md` exactly: create Decisions, Glossary, Requirements and Open questions in that order, each with the dashboard as parent, adding Decisions' self-relations and the Glossary's links right after each is created, and the Requirements rollup at the end. Use the title and description given there for each database. Keep each data source ID (`collection://…`) and each database URL.
 
 - If a unique ID prefix is already used in the workspace, ask the person for another and carry on.
 - If the tool rejects a property type, create the rest, then tell the person exactly which property to add by hand, with its name, type and description.
@@ -121,7 +121,7 @@ How people and agents read and write all of this.
 
 ## 8. Check the result
 
-Fetch each of the four data sources and check them against `schemas.md`: every property, type, option (in order), description and relation, including the synced properties on the other side (Glossary rows, Enables, Superseded by, Questions) and the Open questions rollup. The MCP shows a unique ID as `auto_increment_id` without its prefix; the prefix shows on the first row's ID (ADR-1). Fetch the dashboard and check that it lists all four databases and the three pages, and that each bounded context has a data model page. Fix what you can; list what the person has to fix by hand.
+Fetch each of the four data sources and check them against `schemas.md`: every property, type, option (in order), description and relation, including the synced properties on the other side (Glossary rows, Enables, Superseded by, Referred to by, Events, Replaced by, Questions) and the Open questions rollup. The MCP shows a unique ID as `auto_increment_id` without its prefix; the prefix shows on the first row's ID (ADR-1). Fetch the dashboard and check that it lists all four databases and the three pages, and that each bounded context has a data model page. Fix what you can; list what the person has to fix by hand.
 
 ## 9. Write the project config
 

@@ -88,6 +88,11 @@ test('full prints tiers 1 and 2 for the bounded context worked out from changed 
   assert.match(out, /Status: Proposed, Agreed, Deprecated\./);
   assert.match(out, /- Basket → use Cart/);
   assert.match(out, /- Refund \(Proposed\): Money returned/);
+  assert.match(out, /- Cart: The products a customer has picked but not yet ordered\. Avoid: trolley$/m);
+  assert.match(out, /- Order Placed \(Event about Order\): Recorded when/);
+  assert.match(out, /- Order Shipped \(Event about Order and Shipment\): /);
+  assert.match(out, /^Bounded context Spans contexts:\n- Money: /m);
+  assert.doesNotMatch(out, /Bounded contexts \(subsystems with clear boundaries\):.*Spans contexts/);
   assert.match(out, /- OQ-1 Can a customer cancel an order after part of it has shipped\? \(also Shipping\)/);
   assert.doesNotMatch(out, /price change/, 'answered questions are left out');
   assert.match(out, /## Titles for Ordering \(worked out from the paths changed on this branch\)/);
@@ -124,7 +129,7 @@ test('with no bounded context worked out, every title is listed when it fits', a
 test('over budget: definitions are shortened first, then titles become counts, and the output says so', async () => {
   // The index prints the script's absolute path once, so the budget allows for it:
   // otherwise a deeper checkout needs a different budget to reach the same level.
-  const budget = 1200 + Math.ceil(SCRIPT.length / 3.5);
+  const budget = 1300 + Math.ceil(SCRIPT.length / 3.5);
   const dir = makeProject({ index: { budgetTokens: budget } });
   const r = await run(dir, ['full', '--stats']);
   assert.match(r.stdout, new RegExp(`Shortened to fit the index budget \\(${budget} tokens`));
@@ -135,6 +140,7 @@ test('over budget: definitions are shortened first, then titles become counts, a
   const t = (await run(tiny, ['full'])).stdout;
   assert.match(t, /titles for Ordering replaced by counts/);
   assert.match(t, /still about \d+ tokens over/);
+  assert.match(t, /- Order line\. Avoid: item, line item$/m, 'words to avoid stay when definitions are left out');
   assert.doesNotMatch(t, /## Titles for/);
   assert.match(t, /- Ordering: \d+ decisions/);
 });
@@ -156,7 +162,7 @@ test('delta prints only what changed, and nothing on a second run', async () => 
   await edit({ db: 'openQuestions', title: 'Is Shipping a separate bounded context from Ordering?', set: { Status: 'Answered' } });
   await edit({ db: 'openQuestions', title: 'What happens to a cart when a product is withdrawn?', set: { Status: 'Open', 'Bounded context': ['Catalog'] } });
   const changed = (await run(dir, ['delta', '--session', session, '--force'])).stdout;
-  assert.match(changed, /^~ Glossary · Ordering: Order Cancelled \(Event\): Recorded when/m);
+  assert.match(changed, /^~ Glossary · Ordering: Order Cancelled \(Event about Order\): Recorded when/m);
   assert.match(changed, /^- Open questions · Shipping: OQ-4 Is Shipping .* \(no longer listed\)/m);
   assert.match(changed, /^\+ Open questions · Catalog: OQ-\d+ What happens to a cart/m);
 
@@ -225,6 +231,31 @@ test('text from Notion stays on one line, so a row cannot add its own heading', 
   } finally {
     oq[2] = prefix;
     await forged.close();
+  }
+});
+
+test('a Glossary from an older setup still works, and --doctor says how to update it', async () => {
+  // Before the links between terms: Replaces was text naming the old word, and
+  // Refers to, About and Avoid didn't exist.
+  const current = SCHEMAS.glossary.properties;
+  const later = new Set(['Refers to', 'Referred to by', 'About', 'Events', 'Avoid', 'Replaced by']);
+  SCHEMAS.glossary.properties = current.filter(([name]) => !later.has(name)).map((p) => (p[0] === 'Replaces' ? ['Replaces', 'rich_text'] : p));
+  const older = createMock();
+  const olderBase = await older.listen();
+  try {
+    older.state.pages.glossary.find((p) => p.fields.Term === 'Cart').fields.Replaces = 'Basket';
+    const dir = makeProject();
+    const out = (await run(dir, ['full'], { apiBase: olderBase })).stdout;
+    assert.match(out, /- Basket → use Cart/);
+    assert.match(out, /- Order Placed \(Event\): Recorded when/);
+    assert.doesNotMatch(out, /Missing:/);
+    assert.doesNotMatch(out, /Avoid: /);
+    const doctor = (await run(dir, ['--doctor'], { apiBase: olderBase })).stdout;
+    assert.match(doctor, /Glossary is from an older setup: no "Refers to", "About", "Avoid"; "Replaces" is text, not a link to the old row\./);
+    assert.doesNotMatch((await run(dir, ['--doctor'])).stdout, /older setup/);
+  } finally {
+    SCHEMAS.glossary.properties = current;
+    await older.close();
   }
 });
 

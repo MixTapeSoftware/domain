@@ -27,13 +27,15 @@ function buildSchema(db) {
     if (type === 'select' || type === 'multi_select' || type === 'status') {
       p[type] = { options: extra.map((o, i) => ({ id: `${i}`, name: o, color: COLORS[i % COLORS.length] })) };
     } else if (type === 'unique_id') p.unique_id = { prefix: extra };
+    else if (type === 'relation') p.relation = extra ? { data_source_id: DATA_SOURCE_IDS[extra] } : {};
     else p[type] = {};
     properties[name] = p;
   }
   return { object: 'data_source', id: DATA_SOURCE_IDS[db], title: [{ type: 'text', plain_text: def.title }], properties };
 }
 
-function value(type, v, extra, uid) {
+// link(db, title) gives the page ID of the row in db with that title.
+function value(type, v, extra, uid, link) {
   const text = (s) => [{ type: 'text', plain_text: s, text: { content: s } }];
   switch (type) {
     case 'title':
@@ -48,6 +50,8 @@ function value(type, v, extra, uid) {
       return { multi_select: (v || []).map((name) => ({ name })) };
     case 'unique_id':
       return { unique_id: { prefix: extra, number: uid } };
+    case 'relation':
+      return { relation: (v || []).map((title) => link(extra, title)).filter(Boolean).map((id) => ({ id })), has_more: false };
     default:
       return { [type]: null };
   }
@@ -74,12 +78,13 @@ export function createMock({ token = MOCK_TOKEN } = {}) {
   // The full index runs "now"; rows were last edited before it.
   clock = Date.now() - 10 * 60000;
 
+  const link = (db, title) => db && state.pages[db].find((p) => Object.values(p.fields)[0] === title)?.id;
   const toPage = (db, page, only) => {
     const properties = {};
     for (const [name, type, extra] of SCHEMAS[db].properties) {
       const p = state.schemas[db].properties[name];
       if (only && !only.has(p.id)) continue;
-      properties[name] = { id: p.id, type, ...value(type, page.fields[name], extra, page.uid) };
+      properties[name] = { id: p.id, type, ...value(type, page.fields[name], extra, page.uid, link) };
     }
     return { object: 'page', id: page.id, last_edited_time: page.last_edited_time, in_trash: false, properties };
   };

@@ -8,19 +8,25 @@ In the tables, *the team's bounded contexts* means the names the person gave dur
 
 ## Glossary
 
-One row per word, event or role.
+One row per word, event or role. Rows link to each other, so the Glossary is a small map of the domain as well as a list: what a word's definition is built from, what happens to it, and what it replaced.
 
 | Property | Type | Description |
 |---|---|---|
 | Term | Title | The word, as users say it |
 | Kind | Select: Term, Event, Role | What kind of word it is |
-| Bounded context | Select: the team's bounded contexts, plus "Outside the system" | The bounded context the word belongs to |
+| Bounded context | Select: the team's bounded contexts, plus "Spans contexts" and "Outside the system" | The bounded context the word belongs to. Spans contexts is for a word that means the same thing in every bounded context |
 | Definition | Text | One or two sentences, in the user's frame |
+| Refers to / Referred to by | Two-way relation to itself | The other glossary rows the Definition names |
+| About / Events | Two-way relation to itself | On an Event: the term it happens to. Events, on that term, lists everything that happens to it |
+| Avoid | Text | Other words people say for the same thing, which the code and the product don't use. Separated by commas |
+| *A language's name*, one column per extra language | Text | The word users see in that language. Product decides it. Only when the product is shown in more than one language |
 | Status | Status: Proposed (default), Agreed, Deprecated | Proposed by anyone; Agreed only in the regular review; Deprecated keeps the old word with its date |
 | Source | Select: Interview, Product, Engineering, Event storming, Backlog | Where the word came from |
-| Replaces | Text | The old term this one replaces, if any |
+| Replaces / Replaced by | Two-way relation to itself | The Deprecated row this one replaces |
 | Decision record | Relation to Decisions | The decision that changed this row |
 | Changed by / Changed on | Last edited by / Last edited time | |
+
+The links say that two words are connected, and nothing more. The Glossary holds no attributes, types or cardinality: a second schema would drift from the code. How entities relate, and how many of each, is on the Data models pages; the tables and columns are in the code.
 
 ## Decisions
 
@@ -94,6 +100,7 @@ Create the databases in this order, because relations need their target to exist
 - `{TRACKER}`: the links column's name, named after the issue tracker: "Linear tickets", "Jira issues", "GitHub issues". "Tracker links" if they have none.
 - Unique ID prefixes `ADR`, `OQ`, `REQ`: a prefix can belong to only one data source per workspace. If one is taken, ask the person for another (for example `SHOP-ADR`) and keep the property's name.
 - `{SOURCE_LEGACY}`: `'Legacy system':brown, ` when they're replacing a legacy system, otherwise nothing.
+- `{LANGUAGES}`: one line per extra language the product is shown in, named after the language, for example `"Spanish" RICH_TEXT COMMENT 'The word users see in Spanish. Product decides it',`. Nothing when there's only one language.
 
 ### 1. Decisions
 
@@ -129,11 +136,12 @@ Title "Glossary". Description: "One row per word, event or role, in the words th
 CREATE TABLE (
   "Term" TITLE COMMENT 'The word, as users say it',
   "Kind" SELECT('Term':blue, 'Event':orange, 'Role':purple) COMMENT 'What kind of word it is',
-  "Bounded context" SELECT({BC}, 'Outside the system':gray) COMMENT 'The bounded context the word belongs to',
+  "Bounded context" SELECT({BC}, 'Spans contexts':gray, 'Outside the system':gray) COMMENT 'The bounded context the word belongs to. Spans contexts is for a word that means the same thing in every bounded context',
   "Definition" RICH_TEXT COMMENT 'One or two sentences, in the user''s frame',
+  "Avoid" RICH_TEXT COMMENT 'Other words people say for the same thing, which the code and the product don''t use. Separated by commas',
+  {LANGUAGES}
   "Status" STATUS('Proposed':yellow:to_do, 'Agreed':green:complete, 'Deprecated':gray:complete) COMMENT 'Proposed by anyone; Agreed only in the regular review; Deprecated keeps the old word with its date',
   "Source" SELECT('Interview':blue, 'Product':purple, 'Engineering':orange, 'Event storming':pink, 'Backlog':gray) COMMENT 'Where the word came from',
-  "Replaces" RICH_TEXT COMMENT 'The old term this one replaces, if any',
   "Decision record" RELATION('{DECISIONS}', DUAL 'Glossary rows') COMMENT 'The decision that changed this row',
   "Changed by" LAST_EDITED_BY,
   "Changed on" LAST_EDITED_TIME
@@ -141,6 +149,14 @@ CREATE TABLE (
 ```
 
 If the tool rejects `LAST_EDITED_BY`, create the database without it and add it afterwards with `ADD COLUMN "Changed by" LAST_EDITED_BY`. If that fails too, tell the person to add a "Last edited by" property named "Changed by" by hand.
+
+Then, on the new data source, add the three links between glossary rows in one call:
+
+```sql
+ADD COLUMN "Refers to" RELATION('{GLOSSARY}', DUAL 'Referred to by' 'referred_to_by') COMMENT 'The other glossary rows the Definition names';
+ADD COLUMN "About" RELATION('{GLOSSARY}', DUAL 'Events' 'events') COMMENT 'On an Event: the term it happens to';
+ADD COLUMN "Replaces" RELATION('{GLOSSARY}', DUAL 'Replaced by' 'replaced_by') COMMENT 'The Deprecated row this one replaces'
+```
 
 ### 3. Requirements
 
@@ -196,3 +212,13 @@ ADD COLUMN "Open questions" ROLLUP('Questions', 'Counts as open', 'sum') COMMENT
 ## Checking a database against this file
 
 Fetch each data source and check, for every property above: the name, the type, every option in order, the description, and for relations the target and the synced property on the other side. Status options must sit in the right groups (Proposed and Open in To-do, the rest in Complete) so that the first one is the default. Report anything that differs. Add a missing property with `ADD COLUMN`. Never drop and recreate a unique ID, and never fix an option's name through the API: ask a person to rename it in Notion's property settings.
+
+### A Glossary from an earlier setup
+
+An earlier version of this file had no links between glossary rows. On such a Glossary:
+
+- **Refers to, About and Avoid are missing.** Add them with the `ADD COLUMN` statements above. They start empty; filling them in is ordinary glossary work, done by the rules for writing a row.
+- **Replaces is text.** Ask the person before changing it, because changing a property's type drops its text. Query the rows where Replaces is filled and note each row and its text. Change the type with `ALTER COLUMN "Replaces" SET RELATION('{GLOSSARY}', DUAL 'Replaced by' 'replaced_by')`, then link each of those rows to the row for its old word. If an old word has no row, tell the person; don't create one for them.
+- **Bounded context has no "Spans contexts" option.** Ask the person to add it in Notion's property settings, above "Outside the system". Adding an option through the API means listing every existing one again, and one left out or misspelled is removed from every row that has it.
+
+The session index reads either form of Replaces, and works without the new columns.

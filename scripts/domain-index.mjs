@@ -53,6 +53,8 @@ const COLUMN = {
   kind: 'Kind',
   def: 'Definition',
   replaces: 'Replaces',
+  about: 'About',
+  avoid: 'Avoid',
 };
 const REQUIRED = {
   glossary: ['title', 'bc', 'status', 'def', 'kind', 'replaces'],
@@ -60,6 +62,9 @@ const REQUIRED = {
   openQuestions: ['title', 'uid', 'bc', 'status'],
   requirements: ['title', 'uid', 'bc', 'status', 'built'],
 };
+// Columns a Glossary from an older setup may not have yet. The index works without
+// them; --doctor says that running setup again adds them.
+const LATER_GLOSSARY_COLUMNS = ['Refers to', 'About', 'Avoid'];
 const CHARS_PER_TOKEN = 3.5; // conservative for text full of IDs
 const SCRIPT_PATH = fileURLToPath(import.meta.url);
 
@@ -334,6 +339,8 @@ function propertyValue(prop) {
       return optionName(prop.status);
     case 'multi_select':
       return (prop.multi_select || []).map(optionName).filter((n) => n != null);
+    case 'relation':
+      return (prop.relation || []).map((r) => normalizeId(r.id)).filter(Boolean);
     case 'unique_id': {
       const u = prop.unique_id;
       if (!u || u.number == null) return null;
@@ -371,6 +378,12 @@ export function parseSchema(db, ds) {
   schema.missing = REQUIRED[db]
     .filter((k) => !schema.props[k])
     .map((k) => (k === 'title' ? 'a title column' : k === 'uid' ? 'a unique ID column' : `"${COLUMN[k]}"`));
+  schema.outdated = [];
+  if (db === 'glossary') {
+    const absent = LATER_GLOSSARY_COLUMNS.filter((n) => !byName(n));
+    if (absent.length) schema.outdated.push(`no ${absent.map((n) => `"${n}"`).join(', ')}`);
+    if (schema.props.replaces && schema.props.replaces.type !== 'relation') schema.outdated.push('"Replaces" is text, not a link to the old row');
+  }
   return schema;
 }
 
@@ -381,6 +394,10 @@ function toRow(schema, page) {
     return p ? propertyValue(values[p.name]) : null;
   };
   const bc = get('bc');
+  const text = (v) => (typeof v === 'string' ? v.trim() : '');
+  const ids = (v) => (Array.isArray(v) ? v : []);
+  // Replaces links to the old row; a Glossary from an older setup has it as text naming the old word.
+  const replaces = get('replaces');
   return {
     id: page.id.replace(/-/g, ''),
     title: (get('title') || '').trim() || '(untitled)',
@@ -390,7 +407,9 @@ function toRow(schema, page) {
     bcs: Array.isArray(bc) ? bc : bc ? [bc] : [],
     kind: get('kind'),
     def: (get('def') || '').trim(),
-    replaces: (get('replaces') || '').trim(),
+    replaces: Array.isArray(replaces) ? replaces : text(replaces),
+    about: ids(get('about')),
+    avoid: text(get('avoid')),
     edited: page.last_edited_time,
   };
 }
@@ -646,26 +665,35 @@ export function render(state, level, notice) {
 
   // Tier 1: glossary
   const glossary = rows.glossary.filter((r) => r.status !== null || r.title);
+  const termById = new Map(glossary.map((r) => [r.id, r]));
   const current = glossary.filter((r) => r.status !== 'Deprecated');
   const replacementFor = new Map();
-  for (const r of current) if (r.replaces) replacementFor.set(r.replaces.toLowerCase(), r);
+  for (const r of current) {
+    if (Array.isArray(r.replaces)) for (const id of r.replaces) replacementFor.set(id, r);
+    else if (r.replaces) replacementFor.set(r.replaces.toLowerCase(), r);
+  }
   const gOrder = groupOrder(schemas.glossary.bcOptions);
   const gItems = glossary
     .map((r) => {
       let text;
       if (r.status === 'Deprecated') {
-        const next = replacementFor.get(r.title.toLowerCase());
+        const next = replacementFor.get(r.id) || replacementFor.get(r.title.toLowerCase());
         text = next ? `${r.title} → use ${next.title}` : `${r.title} (Deprecated; no replacement recorded)`;
       } else {
-        const marks = [r.kind && r.kind !== 'Term' ? r.kind : null, r.status && r.status !== 'Agreed' ? r.status : null].filter(Boolean);
+        const about = (r.about || []).map((id) => termById.get(id)?.title).filter(Boolean);
+        const kind = [r.kind && r.kind !== 'Term' ? r.kind : null, about.length ? `about ${about.join(' and ')}` : null].filter(Boolean).join(' ');
+        const marks = [kind || null, r.status && r.status !== 'Agreed' ? r.status : null].filter(Boolean);
         const def = shorten(r.def, level.def);
+        // Avoid is kept when definitions are cut: it's what stops a wrong name.
+        const avoid = shorten(r.avoid || '', 100);
         text = `${r.title}${marks.length ? ` (${marks.join(', ')})` : ''}${def ? `: ${def}` : ''}`;
+        if (avoid) text += `${/[.!?…]$/.test(text) ? '' : '.'} Avoid: ${avoid}`;
       }
       return { key: `g:${r.id}`, group: r.bcs[0] || NO_CONTEXT, text, deprecated: r.status === 'Deprecated', sortTitle: r.title };
     })
     .sort((a, b) => gOrder(a.group, b.group) || a.deprecated - b.deprecated || a.sortTitle.localeCompare(b.sortTitle));
   add('glossary', [
-    '## Glossary: Agreed and Proposed terms, by bounded context (use them exactly; Deprecated shown as old → new)',
+    '## Glossary: Agreed and Proposed terms, by bounded context (use them exactly, never a word listed after "Avoid"; Deprecated shown as old → new)',
     ...(gItems.length ? list('Glossary', gItems, byContext) : ['No terms yet.']),
   ]);
 
@@ -993,6 +1021,7 @@ export async function runDoctor({ cwd, args }) {
         schemas[db] = s;
         if (s.missing.length) bad(`${LABELS[db]} is reachable but missing ${s.missing.join(', ')}`);
         else ok(`${LABELS[db]} is reachable (${s.columns.length} columns)`);
+        if (s.outdated?.length) note(`${LABELS[db]} is from an older setup: ${s.outdated.join('; ')}. Running the domain skill's setup again brings it up to date.`);
       } catch (err) {
         bad(`${LABELS[db]}: ${err.message}`);
       }

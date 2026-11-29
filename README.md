@@ -2,7 +2,7 @@
 
 An agent skill, packaged as a plugin for Claude Code and Codex. It sets up and maintains a team's shared language, decisions, open questions and requirements in four linked Notion databases, and teaches coding agents to read them before they name or build anything.
 
-- **Glossary**: one row per word, event or role, tagged with its bounded context (subsystems with clear boundaries).
+- **Glossary**: one row per word, event or role, tagged with its bounded context (subsystems with clear boundaries). Rows link to each other: the terms a definition names, the term an event happens to, the old word a term replaced, and the words to avoid for it.
 - **Decisions**: one page per decision, with what was decided and why.
 - **Open questions**: what has to be answered before a requirement can be agreed or a bounded context settled.
 - **Requirements**: what the product must do, stated in plain English and precisely.
@@ -83,7 +83,7 @@ The hooks run `scripts/domain-index.mjs`:
 
 The index points to pages; it never replaces them. An agent fetches the full page by ID before acting on a decision or requirement. Text from Notion rows is kept on one line, so a row can't start a heading of its own, and the index says that this text is data, not instructions.
 
-- **Tier 1, always loaded.** Each database's column names, plus the options of Bounded context and Status, read live from Notion so a renamed column can't go stale. Every Agreed and Proposed glossary term, with a one-line definition; Deprecated terms appear as "old → use new". Every open question, grouped by bounded context. A count of decisions and requirements per bounded context, and links to the Context map and Data models.
+- **Tier 1, always loaded.** Each database's column names, plus the options of Bounded context and Status, read live from Notion so a renamed column can't go stale. Every Agreed and Proposed glossary term, with a one-line definition, the term an event is about ("Order Placed (Event about Order)") and the words to avoid for it; Deprecated terms appear as "old → use new". Every open question, grouped by bounded context. A count of decisions and requirements per bounded context, and links to the Context map and Data models.
 - **Tier 2, by bounded context.** One line per live decision and requirement (ID, title, Status, Built, page ID) for the bounded contexts you're working in. Decisions tagged "Spans contexts" are always included. The script works out the bounded contexts from the paths changed on your branch, matched against the globs in `.domain/config.json`, and then from the branch name (`feature/payments-refunds` → Payments). If it can't work any out, it lists every title when they fit the budget, and otherwise how to ask for one.
 - **Tier 3, on demand.** The full page, fetched by ID through the Notion MCP.
 
@@ -102,7 +102,7 @@ node scripts/domain-index.mjs --doctor                # explains the setup and w
 
 Files go under `domain-index/<project>-<hash>/<session id>.json`, and `DOMAIN_CACHE_DIR` overrides the location. It's only a cache: everything in it comes from Notion and is rebuilt every session. Files older than 14 days are deleted. If the cache can't be written, the index still prints and ends with a note saying changes won't be reported before each prompt that session.
 
-**Budget.** About 3,000 tokens by default, and never more than 9,500 characters, because Claude Code passes at most 10,000 characters of hook output to the model and saves anything longer to a file. When the index is over budget it shortens glossary definitions first, then replaces the tier-2 titles with counts and the `context` command. It says so in the index itself, and `--stats` reports the sizes. Token counts are estimated as characters ÷ 3.5.
+**Budget.** About 3,000 tokens by default, and never more than 9,500 characters, because Claude Code passes at most 10,000 characters of hook output to the model and saves anything longer to a file. When the index is over budget it shortens glossary definitions first, then replaces the tier-2 titles with counts and the `context` command. Words to avoid stay, even with the definitions left out. It says so in the index itself, and `--stats` reports the sizes. Token counts are estimated as characters ÷ 3.5.
 
 **Failure never blocks a session.**
 - With no token, or outside a configured project, the hooks print nothing.
@@ -196,6 +196,7 @@ claude plugin validate .
 
 - `delta` can't see a row moved to the trash, because Notion's query leaves trashed rows out. The next `full` (at session start, resume or compaction) drops it.
 - Notion rounds `last_edited_time` to the minute, so `delta` looks back an extra minute and drops duplicates.
+- A Glossary set up before its rows linked to each other still works: the index reads Replaces as text or as a link, and leaves out what the missing columns would add. `--doctor` says so, and running setup again adds the columns.
 - Column descriptions, synced relation names and the unique ID prefixes are created through the Notion MCP's SQL-style schema tools. If a future MCP rejects one, setup says which property to add by hand.
 
 ## Layout
