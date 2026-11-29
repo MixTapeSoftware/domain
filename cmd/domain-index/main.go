@@ -189,8 +189,9 @@ func stats(mode string, r *result, cfg *config) string {
 // Only one of the answer and the watchdog's line is ever printed.
 var output sync.Mutex
 
-// Stops the watchdog once Notion has answered. The requests have their own deadline,
-// and what is left is local work, which mustn't throw a finished answer away.
+// Stops the watchdog once Notion has answered, in every mode that asks it. The
+// requests have their own deadline, and what is left is local work, which mustn't
+// throw a finished answer away.
 var notionAnswered = func() {}
 
 func write(text string) {

@@ -788,6 +788,7 @@ func freshMirror(cfg *config, token string) (m *mirror, notion *notionClient, no
 			if err != nil {
 				return err
 			}
+			notionAnswered()
 			if err := writeMirror(cfg, schemas, rows, time.Now()); err != nil {
 				return fmt.Errorf("the local copy couldn't be written (%s)", errCode(err))
 			}

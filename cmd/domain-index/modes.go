@@ -186,6 +186,7 @@ func runContext(cfg *config, token string, names []string) (*result, error) {
 	if err != nil {
 		return nil, err
 	}
+	notionAnswered()
 	rows := rowSet{"decisions": found[0], "requirements": found[1]}
 	return &result{text: renderContext(rows, canonical, time.Now()), notion: notion}, nil
 }
