@@ -342,7 +342,8 @@ export function renderTerm(mirror, { name, note }) {
   for (const r of shown) {
     const l = linked(db, r);
     lines.push('', `## ${glossaryLine(db, r, 0)}`);
-    if (r.def) lines.push(r.def);
+    // Text from Notion never starts a line, so a definition can't pose as a heading.
+    if (r.def) lines.push(`Definition: ${r.def}`);
     const group = (label, list) => {
       if (list.length) lines.push(`${label}:`, ...list.map((n) => `- ${glossaryLine(db, n, 120)}`));
     };
