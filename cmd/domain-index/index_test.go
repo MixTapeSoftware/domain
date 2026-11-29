@@ -563,6 +563,14 @@ func TestTheCacheLivesInTheUserCacheDirectoryOneFolderPerProject(t *testing.T) {
 		t.Setenv("XDG_CACHE_HOME", "relative/path")
 		equal(t, userCacheDir(), filepath.Join(home, ".cache", "domain-index")) // a relative XDG_CACHE_HOME is ignored
 	}
+	// Without $HOME, the folder the launcher uses, never one inside the working directory.
+	t.Setenv("HOME", "")
+	t.Setenv("XDG_CACHE_HOME", "")
+	if runtime.GOOS == "darwin" {
+		equal(t, userCacheDir(), "/Library/Caches/domain-index")
+	} else {
+		equal(t, userCacheDir(), "/.cache/domain-index")
+	}
 	a, b := projectCacheDir("/srv/one/shop"), projectCacheDir("/srv/two/shop")
 	if a == b {
 		t.Error("two checkouts with the same folder name share a cache")

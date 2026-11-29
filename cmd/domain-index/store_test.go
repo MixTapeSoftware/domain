@@ -169,10 +169,14 @@ func TestDeltaCarriesChangedRowsIntoTheMirror(t *testing.T) {
 	session := "session-mirror"
 	m.ask(runOptions{stdin: hookJSON(session, m.dir)}, "full")
 	m.mock.Edit("glossary", "Voucher", mocknotion.Fields{"Kind": "Term", "Status": "Proposed", "Bounded context": "Payments", "Definition": "A code that takes money off an order.", "Refers to": []string{"Order"}})
+	m.mock.Edit("openQuestions", "Who approves refunds above the automatic limit?", mocknotion.Fields{"Status": "Answered"})
 	match(t, m.out("delta", "--session", session, "--force"), `Voucher`)
-	out := m.ask(runOptions{apiBase: dead, noToken: true}, "term", "voucher").stdout
+	offline := runOptions{apiBase: dead, noToken: true}
+	out := m.ask(offline, "term", "voucher").stdout
 	match(t, out, `(?m)^## Voucher \(Proposed\) \[Payments\]`)
 	match(t, out, `(?m)^Refers to:\n- Order \(Agreed\)`)
+	// Open questions are listed only while Open, as after a full load.
+	noMatch(t, m.ask(offline, "search", "refunds").stdout, `Who approves refunds`)
 }
 
 func TestSearchTermAndGoverningNeverLetTextFromNotionStartALine(t *testing.T) {

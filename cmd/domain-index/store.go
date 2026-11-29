@@ -72,7 +72,24 @@ func nullable(s string) any {
 	return s
 }
 
+func deleteMirrorRow(tx *sql.Tx, id string) error {
+	for _, query := range []string{
+		"delete from rows where id = ?",
+		"delete from contexts where id = ?",
+		"delete from fts where id = ?",
+		"delete from links where from_id = ?",
+	} {
+		if _, err := tx.Exec(query, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func putMirrorRow(tx *sql.Tx, kind string, r *row) error {
+	if err := deleteMirrorRow(tx, r.ID); err != nil {
+		return err
+	}
 	stored := *r
 	stored.DB = kind
 	data, err := json.Marshal(&stored)
@@ -90,10 +107,6 @@ func putMirrorRow(tx *sql.Tx, kind string, r *row) error {
 		args  []any
 	}
 	statements := []statement{
-		{"delete from rows where id = ?", []any{r.ID}},
-		{"delete from contexts where id = ?", []any{r.ID}},
-		{"delete from fts where id = ?", []any{r.ID}},
-		{"delete from links where from_id = ?", []any{r.ID}},
 		{"insert into rows (id, db, uid, title, status, json) values (?, ?, ?, ?, ?, ?)", []any{r.ID, kind, nullable(r.UID), r.Title, nullable(r.Status), string(data)}},
 		{"insert into fts (id, title, uid, body) values (?, ?, ?, ?)", []any{r.ID, r.Title, r.UID, strings.Join(body, " ")}},
 	}
@@ -185,8 +198,9 @@ func writeMirror(cfg *config, schemas map[string]*schema, rows rowSet, at time.T
 }
 
 // Adds the rows a delta found changed since `since`. The mirror's own sync time moves
-// forward only if this delta looked back at least that far, so no edit is skipped.
-func updateMirror(cfg *config, changed rowSet, since, at time.Time) error {
+// forward only if this delta looked back at least that far, so no edit is skipped. A
+// row the full load leaves out, such as a question no longer Open, leaves the mirror.
+func updateMirror(cfg *config, schemas map[string]*schema, changed rowSet, since, at time.Time) error {
 	m := openMirror(cfg, true)
 	if m == nil {
 		return nil
@@ -195,7 +209,13 @@ func updateMirror(cfg *config, changed rowSet, since, at time.Time) error {
 	return inTransaction(m.db, func(tx *sql.Tx) error {
 		for _, kind := range databases {
 			for _, r := range changed[kind] {
-				if err := putMirrorRow(tx, kind, r); err != nil {
+				var err error
+				if leftOutOfLoad(schemas, kind, r) {
+					err = deleteMirrorRow(tx, r.ID)
+				} else {
+					err = putMirrorRow(tx, kind, r)
+				}
+				if err != nil {
 					return err
 				}
 			}

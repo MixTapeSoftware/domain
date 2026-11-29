@@ -243,7 +243,7 @@ func runDelta(cfg *config, token, session string, force bool) (*result, error) {
 		}
 	}
 	if any {
-		_ = updateMirror(cfg, changedRows, since, checkedAt)
+		_ = updateMirror(cfg, cache.Schemas, changedRows, since, checkedAt)
 	}
 	cache.LastCheck = isoTime(checkedAt)
 	cache.LastAttempt = ""

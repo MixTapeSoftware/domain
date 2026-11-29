@@ -596,6 +596,13 @@ func statusFilter(s *schema, status string) filter {
 	return filter{"property": p.Name, p.Type: filter{"equals": status}}
 }
 
+// loadRows reads only the Open questions, when the database has a Status; a row it
+// would leave out has no place in the mirror either.
+func leftOutOfLoad(schemas map[string]*schema, kind string, r *row) bool {
+	s := schemas[kind]
+	return kind == "openQuestions" && s != nil && s.Props["status"] != nil && r.Status != "Open"
+}
+
 func editedSince(iso string) filter {
 	return filter{"timestamp": "last_edited_time", "last_edited_time": filter{"on_or_after": iso}}
 }

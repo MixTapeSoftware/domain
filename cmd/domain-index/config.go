@@ -254,7 +254,12 @@ func userCacheDir() string {
 		abs, _ := filepath.Abs(env)
 		return abs
 	}
-	home, _ := os.UserHomeDir()
+	// Without $HOME, the folder the launcher uses ("$HOME/.cache" is then /.cache),
+	// never one relative to the working directory, which is usually the project.
+	home, err := os.UserHomeDir()
+	if err != nil || !filepath.IsAbs(home) {
+		home = string(filepath.Separator)
+	}
 	base := filepath.Join(home, ".cache")
 	if runtime.GOOS == "darwin" {
 		base = filepath.Join(home, "Library", "Caches")
