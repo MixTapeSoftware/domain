@@ -372,6 +372,17 @@ test("if the session cache can't be saved, the index is still printed and says w
   assert.match(r.stdout, /Note: the session cache couldn't be saved in .* \((ENOTDIR|EEXIST)\), so changes in Notion won't be reported/);
 });
 
+test('the session cache folder is private, even when --doctor or something else made it first', { skip: process.platform === 'win32' }, async () => {
+  const dir = makeProject();
+  const folder = projectCacheDir(dir);
+  await run(dir, ['--doctor']);
+  assert.equal(fs.statSync(folder).mode & 0o777, 0o700, '--doctor makes the folder private');
+  fs.chmodSync(folder, 0o755);
+  const r = await run(dir, ['full', '--session', 'private']);
+  assert.match(r.stdout, /^# Domain index: Online Orders/);
+  assert.equal(fs.statSync(folder).mode & 0o777, 0o700, 'full tightens a folder that already exists');
+});
+
 test('branch keywords and names match whole words only', () => {
   const bcs = { Shipping: { branch: ['ship'] }, Payments: {} };
   const names = Object.keys(bcs);

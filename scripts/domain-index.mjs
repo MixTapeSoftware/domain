@@ -808,6 +808,8 @@ function cacheFile(cfg, session) {
 
 function writeCache(cfg, session, data) {
   fs.mkdirSync(cfg.cacheDir, { recursive: true, mode: 0o700 });
+  // mkdirSync's mode applies only to folders it creates, so tighten one that exists already.
+  fs.chmodSync(cfg.cacheDir, 0o700);
   const file = cacheFile(cfg, session);
   fs.writeFileSync(`${file}.tmp`, JSON.stringify(data));
   fs.renameSync(`${file}.tmp`, file);
@@ -997,7 +999,7 @@ export async function runDoctor({ cwd, args }) {
   ok(`budget ${cfg.index.budgetTokens} tokens / ${cfg.index.maxChars} characters; delta every ${cfg.index.deltaIntervalMinutes} min; timeout ${cfg.index.timeoutMs} ms`);
 
   try {
-    fs.mkdirSync(cfg.cacheDir, { recursive: true });
+    fs.mkdirSync(cfg.cacheDir, { recursive: true, mode: 0o700 });
     fs.accessSync(cfg.cacheDir, fs.constants.W_OK);
     ok(`cache directory ${cfg.cacheDir} is writable`);
   } catch (err) {
