@@ -21,8 +21,8 @@ This skill needs the Notion MCP. If its tools (search, fetch, create pages, quer
 The plugin's hooks put an index of the databases into each session: column names and options read live from Notion, every Agreed and Proposed glossary term with the words to avoid for it and what each event is about, every open question, counts per bounded context, and one line per decision and requirement for the bounded contexts you're working in. It updates as Notion changes.
 
 - The index points to pages; it doesn't replace them. Before acting on a decision or requirement, fetch its page by the ID at the end of its line.
-- To load the titles for another bounded context, run the command the index prints, for example `node "<plugin>/scripts/domain-index.mjs" context "Payments"`. The script sits at `../../scripts/domain-index.mjs` from this skill's folder.
-- The same script answers questions from a local copy of the four databases, which it keeps in step with Notion. They need Node 22.13 or later:
+- To load the titles for another bounded context, run the command the index prints, for example `sh "<plugin>/bin/domain-index" context "Payments"`. The launcher sits at `../../bin/domain-index` from this skill's folder.
+- The same command answers questions from a local copy of the four databases, which it keeps in step with Notion:
   - `search "<text>"` lists matching rows from all four, best match first. Narrow with `--type` (glossary, decisions, questions, requirements), `--status` and `--context "<bounded context>"`; with a filter and no text it lists every row the filter allows.
   - `term "<name>"` gives a glossary row with what it replaces, refers to and is referred to by, its events, and the decisions, requirements and open questions that use the word. A word in a row's Avoid, or a Deprecated term, leads to the term to use.
   - `governing <path>` lists the live decisions, requirements and open questions for the bounded context a file belongs to, plus those that span contexts.

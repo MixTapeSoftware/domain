@@ -1,0 +1,30 @@
+# Publishes the domain-index program for a tag v<version>. The launcher downloads
+# these files, and only runs one that matches bin/checksums.txt as committed.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: The tag matches bin/VERSION
+        run: test "$GITHUB_REF_NAME" = "v$(cat bin/VERSION)"
+      - run: go vet ./...
+      - run: go test ./...
+      - run: scripts/build-release.sh
+      - name: The build matches the committed checksums
+        run: git diff --exit-code bin/checksums.txt
+      - name: Publish
+        run: gh release create "$GITHUB_REF_NAME" dist/domain-index-* --title "$GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
