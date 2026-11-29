@@ -217,7 +217,13 @@ Fetch each data source and check, for every property above: the name, the type, 
 
 An earlier version of this file had no links between glossary rows. On such a Glossary:
 
-- **Refers to, About and Avoid are missing.** Add them with the `ADD COLUMN` statements above. They start empty; filling them in is ordinary glossary work, done by the rules for writing a row.
+- **Refers to, About and Avoid are missing.** Add Refers to and About with the first two of the Glossary's `ADD COLUMN` statements above, and Avoid with this one:
+
+  ```sql
+  ADD COLUMN "Avoid" RICH_TEXT COMMENT 'Other words people say for the same thing, which the code and the product don''t use. Separated by commas'
+  ```
+
+  They start empty; filling them in is ordinary glossary work, done by the rules for writing a row.
 - **Replaces is text.** Ask the person before changing it, because changing a property's type drops its text. Query the rows where Replaces is filled and note each row and its text. Change the type with `ALTER COLUMN "Replaces" SET RELATION('{GLOSSARY}', DUAL 'Replaced by' 'replaced_by')`, then link each of those rows to the row for its old word. If an old word has no row, tell the person; don't create one for them.
 - **Bounded context has no "Spans contexts" option.** Ask the person to add it in Notion's property settings, above "Outside the system". Adding an option through the API means listing every existing one again, and one left out or misspelled is removed from every row that has it.
 
