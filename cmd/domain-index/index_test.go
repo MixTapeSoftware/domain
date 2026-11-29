@@ -452,6 +452,24 @@ func TestWhenNotionIsSlowFullGivesUpWithinTheTimeoutWithOneLine(t *testing.T) {
 	}
 }
 
+func TestOnceNotionHasAnsweredSlowLocalWorkDoesntCostTheIndex(t *testing.T) {
+	realGit, err := exec.LookPath("git")
+	if err != nil {
+		t.Skip("git isn't installed")
+	}
+	// git status takes a second, well past the timeout below and its grace.
+	slowGit := t.TempDir()
+	script := "#!/bin/sh\nif [ \"$1\" = status ]; then sleep 1; fi\nexec '" + realGit + "' \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(slowGit, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dir := makeProject(t, project{index: map[string]any{"timeoutMs": 500}})
+	path := "PATH=" + slowGit + string(os.PathListSeparator) + os.Getenv("PATH")
+	r := run(t, dir, []string{"full"}, runOptions{env: []string{path}})
+	match(t, r.stdout, `^# Domain index: Online Orders`)
+	noMatch(t, r.stdout, `unavailable`)
+}
+
 func TestWhenNotionIsUnreachableFullSaysSoInOneLine(t *testing.T) {
 	dir := makeProject(t, project{})
 	out := run(t, dir, []string{"full"}, runOptions{apiBase: dead}).stdout

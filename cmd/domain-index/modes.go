@@ -115,6 +115,7 @@ func runFull(cfg *config, token, cwd, session string) (*result, error) {
 	if err != nil {
 		return nil, err
 	}
+	notionAnswered()
 	names := contextNames(schemas)
 	ctx := workOutContexts(cfg, cwd, names)
 	warnings := []string{}
@@ -215,6 +216,7 @@ func runDelta(cfg *config, token, session string, force bool) (*result, error) {
 		changed[i] = rows
 		return err
 	})
+	notionAnswered()
 	if err != nil {
 		if !isUnavailable(err) {
 			return nil, err

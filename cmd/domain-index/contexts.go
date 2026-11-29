@@ -7,12 +7,26 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
 // ------------------------------------------------- bounded contexts in use
 
+// Compiled once per glob: a session start matches every changed path against
+// every bounded context's patterns.
+var compiledGlobs sync.Map
+
 func globToRegExp(glob string) *regexp.Regexp {
+	if re, ok := compiledGlobs.Load(glob); ok {
+		return re.(*regexp.Regexp)
+	}
+	re := compileGlob(glob)
+	compiledGlobs.Store(glob, re)
+	return re
+}
+
+func compileGlob(glob string) *regexp.Regexp {
 	var re strings.Builder
 	g := []rune(glob)
 	for i := 0; i < len(g); i++ {

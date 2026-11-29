@@ -189,6 +189,10 @@ func stats(mode string, r *result, cfg *config) string {
 // Only one of the answer and the watchdog's line is ever printed.
 var output sync.Mutex
 
+// Stops the watchdog once Notion has answered. The requests have their own deadline,
+// and what is left is local work, which mustn't throw a finished answer away.
+var notionAnswered = func() {}
+
 func write(text string) {
 	if text == "" {
 		return
@@ -267,11 +271,12 @@ func runCommand() {
 	if asked {
 		grace = 8000
 	}
-	time.AfterFunc(time.Duration((cfg.Index.TimeoutMs+grace)*float64(time.Millisecond)), func() {
+	watchdog := time.AfterFunc(time.Duration((cfg.Index.TimeoutMs+grace)*float64(time.Millisecond)), func() {
 		output.Lock()
 		write(unavailableLine(fmt.Sprintf("Notion didn't answer within %s s", formatNumber(cfg.Index.TimeoutMs/1000))))
 		os.Exit(0)
 	})
+	notionAnswered = func() { watchdog.Stop() }
 
 	var r *result
 	switch {
