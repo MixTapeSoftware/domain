@@ -64,7 +64,7 @@ func readCache(cfg *config, session string) *sessionCache {
 	if json.Unmarshal(data, &cache) != nil || cache.Version != cacheVersion {
 		return nil
 	}
-	for _, db := range databases {
+	for _, db := range cfg.Databases {
 		if cache.Schemas[db] == nil {
 			return nil
 		}
@@ -107,7 +107,7 @@ func unavailableLine(why string) string {
 func runFull(cfg *config, token, cwd, session string) (*result, error) {
 	notion := newNotion(token, cfg, cfg.Index.TimeoutMs)
 	checkedAt := time.Now()
-	schemas, err := loadSchemas(notion, cfg, databases)
+	schemas, err := loadSchemas(notion, cfg, cfg.Databases)
 	if err != nil {
 		return nil, err
 	}
@@ -211,9 +211,10 @@ func runDelta(cfg *config, token, session string, force bool) (*result, error) {
 	// Notion rounds last_edited_time to the minute, so look a minute further back.
 	since := lastCheck.Add(-time.Minute)
 	notion := newNotion(token, cfg, cfg.Index.TimeoutMs)
-	changed := make([][]*row, len(databases))
-	err := parallel(len(databases), func(i int) error {
-		rows, err := queryRows(notion, cache.Schemas[databases[i]], editedSince(isoTime(since)))
+	dbs := loaded(cache.Schemas)
+	changed := make([][]*row, len(dbs))
+	err := parallel(len(dbs), func(i int) error {
+		rows, err := queryRows(notion, cache.Schemas[dbs[i]], editedSince(isoTime(since)))
 		changed[i] = rows
 		return err
 	})
@@ -238,7 +239,7 @@ func runDelta(cfg *config, token, session string, force bool) (*result, error) {
 		cache.Rows = rowSet{}
 	}
 	changedRows, any := rowSet{}, false
-	for i, db := range databases {
+	for i, db := range dbs {
 		changedRows[db] = changed[i]
 		any = any || len(changed[i]) > 0
 		for _, r := range changed[i] {

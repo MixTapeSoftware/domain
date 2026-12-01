@@ -4,7 +4,7 @@ Setup writes the content below to the "Working rules" page, a child of the dashb
 
 ---
 
-How the {PRODUCT} team keeps its shared language, decisions, open questions and requirements. People and coding agents follow the same rules. Every row is tagged with its bounded context (subsystems with clear boundaries), and nothing here is copied into the code repository: these databases are the only copy.
+How the {PRODUCT} team keeps its shared language, decisions, open questions, requirements and findings. People and coding agents follow the same rules. Every row is tagged with its bounded context (subsystems with clear boundaries), and nothing here is copied into the code repository: these databases are the only copy.
 
 ## Glossary
 
@@ -37,7 +37,7 @@ How the {PRODUCT} team keeps its shared language, decisions, open questions and 
 - Anyone can add one, agents included, with Provenance, Bounded context, and the requirements its answer affects. A question about the context map has a bounded context and no requirement.
 - Owner is whoever is finding the answer, left empty until someone takes it on.
 - To answer one, write the answer and who gave it, set Answered on, move Status to Answered, and link the decision if the answer was one. If the answer changes a requirement, the requirement changes only when a person asks.
-- Agents never answer a question themselves. A probable answer found in the code *(legacy)* or the legacy system goes in Answer as a finding, saying where it was found, and Status stays Open for a person to confirm.
+- Agents never answer a question themselves. A probable answer found in the code *(legacy)* or the legacy system is recorded as a row in Findings, linked to the question, and the question's Status stays Open for a person to answer.
 - Questions are never deleted. One that no longer matters is Dropped.
 
 ## Requirements
@@ -50,9 +50,20 @@ How the {PRODUCT} team keeps its shared language, decisions, open questions and 
 - Only a person makes a requirement Agreed, Deferred or Dropped. A replacement is a new page, and the old one becomes Superseded and names it. An Agreed requirement's meaning never changes quietly.
 - Built works as on Decisions. A {TRACKER} ticket links the requirement and states what it changes ("makes REQ-12 true for X"). It doesn't copy the requirement's text.
 
+## Findings
+
+- A finding is something observed about the world {PRODUCT} is built for: how *(legacy)* the legacy system or another system really stores something, what a customer's data shows, what a vendor's file contains. It says what was seen, where and when. It can be wrong, and it never defines a term or makes a decision: a word's meaning goes in the Glossary, and a choice goes in Decisions.
+- Before relying on something you believe about *(legacy)* the legacy system or a customer's data, look for it in Findings. If it's there, read its Status and Checked on: an Inferred finding, or one checked long ago, may need checking again.
+- When you learn something that a decision, a question or a term depends on, add a finding and link it to them. One observation per row: the Finding as one sentence specific enough to check ("18 of 81 ranches have no lots", not "lots are rare"), Evidence with the numbers or quotes, Source precise enough to look again, and Checked on. Longer evidence goes in the page body.
+- Status is Observed when it was seen directly in data or code, and Inferred when it's a reading of what was seen. Only a person with authority sets Confirmed.
+- When a finding is checked again and still holds, update Checked on.
+- When a finding proves wrong, it's set to Overturned and kept. The corrected finding is a new row, linked to the old one through Corrects, and everything linked to the old one is checked: a decision that rested on it may need revisiting, and that's a person's call.
+- A finding that suggests an answer to an open question is linked to it. The question stays Open until a person answers it.
+
 ## What never goes in
 
 - No secrets (tokens, passwords, keys, connection strings) and no personal data about customers or users (names, contact details, account or order details), from people or agents, anywhere in these pages. Say where such things live instead.
+- Findings' evidence uses counts, IDs and roles where a name isn't needed, and never copies customers' records.
 
 ## Changing the databases themselves
 

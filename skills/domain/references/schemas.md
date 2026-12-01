@@ -1,6 +1,6 @@
 # Database schemas
 
-Four databases, each a child of the dashboard page. They're listed everywhere in this order: Glossary, Decisions, Open questions, Requirements. Every property gets the description below written into Notion as well, so people see it in the property's settings.
+Five databases, each a child of the dashboard page. They're listed everywhere in this order: Glossary, Decisions, Open questions, Requirements, Findings. Every property gets the description below written into Notion as well, so people see it in the property's settings.
 
 Property names are part of the interface. People's views, dashboards and automations depend on them, so a rename is a decision, announced to whoever builds on the databases. Write "Bounded context" in full, never "Context".
 
@@ -87,18 +87,42 @@ One page per functional requirement: something the product must do for the peopl
 | Open questions | Rollup: sum of Counts as open, through Questions | How many of its questions are still open |
 | Created | Created time | |
 
+## Findings
+
+One row per observation about the world the product is built for: how a legacy system really stores something, what a customer's data shows, what a vendor's file contains. A finding says what was seen, where and when, so that when it turns out wrong, the decisions, questions and terms that leaned on it can be found.
+
+The other databases hold choices: the Glossary what a word means, Decisions what was decided and why, Requirements what the product must do. Open questions hold what only a person can answer. A finding is none of these. It can be wrong, and it never defines a term or makes a decision.
+
+| Property | Type | Description |
+|---|---|---|
+| Finding | Title | One sentence stating what was observed, specific enough to check: "18 of 81 ranches have no lots", not "lots are rare" |
+| FND | Unique ID | |
+| Evidence | Text | The numbers or quotes that support it. Longer evidence (query results, tables, excerpts) goes in the page body |
+| Source | Text | Where it was observed, precisely enough to look again: a table and column, a file path and branch, a URL, or who said it |
+| Checked on | Date | When it was observed, or last checked and found to hold |
+| Status | Select: Observed, Inferred, Confirmed, Overturned | Observed: seen directly in data or code. Inferred: a reading of what was seen. Confirmed: a person with authority said so; only a person sets it. Overturned: shown wrong; the row is kept and Corrected by links what replaced it |
+| Bounded context | Multi-select, as on Decisions | |
+| Glossary terms | Two-way relation to Glossary, shown there as Findings | The glossary rows whose meaning depends on it |
+| Decisions | Two-way relation to Decisions, shown there as Findings | The decisions that rest on it |
+| Open questions | Two-way relation to Open questions, shown there as Findings | The questions it bears on. It may suggest an answer; a person still gives it |
+| Corrects / Corrected by | Two-way relation to itself | On a new finding: the Overturned one it replaces |
+| Found by | Text | Who found it: a person, or an agent and the person it was working with |
+| Created | Created time | |
+
+The page body holds longer evidence: query results, tables, excerpts. Counts, IDs and roles only: never names, contact details or account details of customers or users, and never a copy of their records.
+
 ## Creating them through the Notion MCP
 
 The Notion MCP's create-database tool takes a `CREATE TABLE` statement, and its update-data-source tool takes `ADD COLUMN` statements. Column names are double-quoted, options and descriptions single-quoted, and a single quote inside a description is doubled (`user''s`). `COMMENT '…'` writes the property's description. Read the tools' current descriptions before you start: if their syntax has changed, follow it and keep the names, types, options and descriptions below.
 
-Create the databases in this order, because relations need their target to exist first. Each result returns the data source ID in a `<data-source url="collection://…">` tag; keep all four.
+Create the databases in this order, because relations need their target to exist first. Each result returns the data source ID in a `<data-source url="collection://…">` tag; keep all five.
 
 ### Placeholders
 
 - `{BC}`: the team's bounded contexts as options, colors cycling through blue, green, purple, orange, pink, brown, red, yellow. For example `'Catalog':blue, 'Ordering':green, 'Payments':purple`.
-- `{DECISIONS}`, `{GLOSSARY}`, `{REQUIREMENTS}`: data source IDs from earlier steps, as `collection://…`.
+- `{DECISIONS}`, `{GLOSSARY}`, `{REQUIREMENTS}`, `{OPEN_QUESTIONS}`, `{FINDINGS}`: data source IDs from earlier steps, as `collection://…`.
 - `{TRACKER}`: the links column's name, named after the issue tracker: "Linear tickets", "Jira issues", "GitHub issues". "Tracker links" if they have none.
-- Unique ID prefixes `ADR`, `OQ`, `REQ`: a prefix can belong to only one data source per workspace. If one is taken, ask the person for another (for example `SHOP-ADR`) and keep the property's name.
+- Unique ID prefixes `ADR`, `OQ`, `REQ`, `FND`: a prefix can belong to only one data source per workspace. If one is taken, ask the person for another (for example `SHOP-ADR`) and keep the property's name.
 - `{SOURCE_LEGACY}`: `'Legacy system':brown, ` when they're replacing a legacy system, otherwise nothing.
 - `{LANGUAGES}`: one line per extra language the product is shown in, named after the language, for example `"Spanish" RICH_TEXT COMMENT 'The word users see in Spanish. Product decides it',`. Nothing when there's only one language.
 
@@ -209,9 +233,36 @@ Once Open questions exists, Requirements has its Questions relation. Add the cou
 ADD COLUMN "Open questions" ROLLUP('Questions', 'Counts as open', 'sum') COMMENT 'How many of its questions are still open'
 ```
 
+### 6. Findings
+
+Title "Findings". Description: "What the team has observed about the world it builds for, with the evidence and where it came from."
+
+```sql
+CREATE TABLE (
+  "Finding" TITLE COMMENT 'One sentence stating what was observed, specific enough to check: "18 of 81 ranches have no lots", not "lots are rare"',
+  "FND" UNIQUE_ID PREFIX 'FND',
+  "Evidence" RICH_TEXT COMMENT 'The numbers or quotes that support it. Longer evidence (query results, tables, excerpts) goes in the page body',
+  "Source" RICH_TEXT COMMENT 'Where it was observed, precisely enough to look again: a table and column, a file path and branch, a URL, or who said it',
+  "Checked on" DATE COMMENT 'When it was observed, or last checked and found to hold',
+  "Status" SELECT('Observed':blue, 'Inferred':yellow, 'Confirmed':green, 'Overturned':gray) COMMENT 'Observed: seen directly in data or code. Inferred: a reading of what was seen. Confirmed: a person with authority said so; only a person sets it. Overturned: shown wrong; the row is kept and Corrected by links what replaced it',
+  "Bounded context" MULTI_SELECT({BC}, 'Spans contexts':gray) COMMENT 'Which bounded contexts it touches',
+  "Glossary terms" RELATION('{GLOSSARY}', DUAL 'Findings') COMMENT 'The glossary rows whose meaning depends on it',
+  "Decisions" RELATION('{DECISIONS}', DUAL 'Findings') COMMENT 'The decisions that rest on it',
+  "Open questions" RELATION('{OPEN_QUESTIONS}', DUAL 'Findings') COMMENT 'The questions it bears on. It may suggest an answer; a person still gives it',
+  "Found by" RICH_TEXT COMMENT 'Who found it: a person, or an agent and the person it was working with',
+  "Created" CREATED_TIME
+)
+```
+
+Then, on the new data source, add the link between findings:
+
+```sql
+ADD COLUMN "Corrects" RELATION('{FINDINGS}', DUAL 'Corrected by' 'corrected_by') COMMENT 'On a new finding: the Overturned one it replaces'
+```
+
 ## Checking a database against this file
 
-Fetch each data source and check, for every property above: the name, the type, every option in order, the description, and for relations the target and the synced property on the other side. Status options must sit in the right groups (Proposed and Open in To-do, the rest in Complete) so that the first one is the default. Report anything that differs. Add a missing property with `ADD COLUMN`. Never drop and recreate a unique ID, and never fix an option's name through the API: ask a person to rename it in Notion's property settings.
+Fetch each data source and check, for every property above: the name, the type, every option in order, the description, and for relations the target and the synced property on the other side (the Findings column on the Glossary, Decisions and Open questions is the other side of Findings' relations). Status options must sit in the right groups (Proposed and Open in To-do, the rest in Complete) so that the first one is the default. Report anything that differs. Add a missing property with `ADD COLUMN`. Never drop and recreate a unique ID, and never fix an option's name through the API: ask a person to rename it in Notion's property settings.
 
 ### A Glossary from an earlier setup
 
@@ -228,3 +279,7 @@ An earlier version of this file had no links between glossary rows. On such a Gl
 - **Bounded context has no "Spans contexts" option.** Ask the person to add it in Notion's property settings, above "Outside the system". Adding an option through the API means listing every existing one again, and one left out or misspelled is removed from every row that has it.
 
 The session index reads either form of Replaces, and works without the new columns.
+
+### A setup from before Findings
+
+An earlier version of this file had four databases. When the dashboard has the other four and no Findings, create Findings with step 6 above: it adds a Findings column to the Glossary, Decisions and Open questions as the other side of its relations, and touches nothing else in them. Then add its data source to `.domain/config.json` and its row to the snippet in AGENTS.md or CLAUDE.md, as setup does. The session index works without it, and `--doctor` says it's missing.

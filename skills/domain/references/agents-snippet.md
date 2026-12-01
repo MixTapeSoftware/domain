@@ -7,7 +7,7 @@ Setup prints the block below for the person to paste into their project's AGENTS
 ````markdown
 ## Shared language, decisions and requirements (Notion)
 
-The glossary, decisions, open questions and requirements of {PRODUCT} live in Notion, tagged by bounded context (subsystems with clear boundaries). Load the `domain` skill before you name, decide or build anything here; it has the full rules.
+The glossary, decisions, open questions, requirements and findings of {PRODUCT} live in Notion, tagged by bounded context (subsystems with clear boundaries). Load the `domain` skill before you name, decide or build anything here; it has the full rules.
 
 | What | Notion | Data source |
 |---|---|---|
@@ -16,6 +16,7 @@ The glossary, decisions, open questions and requirements of {PRODUCT} live in No
 | Decisions | {DECISIONS_DB_URL} | {DECISIONS_DS_ID} |
 | Open questions | {OPEN_QUESTIONS_DB_URL} | {OPEN_QUESTIONS_DS_ID} |
 | Requirements | {REQUIREMENTS_DB_URL} | {REQUIREMENTS_DS_ID} |
+| Findings | {FINDINGS_DB_URL} | {FINDINGS_DS_ID} |
 
 Before naming anything in code (a class, type, table, field, event, endpoint or UI label), even in a one-line change:
 1. Query the Glossary for the concept, filtered by Bounded context to yours, Spans contexts and Outside the system, looking in Avoid as well as Term.
@@ -30,7 +31,15 @@ Boundaries: a bounded context's public interface uses only its own glossary. A w
 
 Decisions: write one when a word is split or merged, a boundary between bounded contexts moves, a bounded context's label changes or the translation layer's scope changes, or for any choice someone will ask "why?" about in a year. Search Summary and titles first; supersede a conflicting decision rather than adding a quiet second one. Title: a short statement; body: one to three sentences of context, decision and why. Leave Status at Proposed.
 
-Open questions: read the open ones for the bounded context before building, and raise one your work depends on; don't settle it by picking a behavior in code. Add only questions a person can answer, never answer one, and record a probable answer as a finding with Status left Open.
+Open questions: read the open ones for the bounded context before building, and raise one your work depends on; don't settle it by picking a behavior in code. Add only questions a person can answer, and never answer one: record a probable answer as a finding linked to the question, and leave the question Open.
+
+Findings: what was observed about {LEGACY_OR}customers' data, files and other systems, with evidence, source and date. They can be wrong, and never define a term or make a decision.
+- Before relying on something you believe about {LEGACY_OR}a customer's data, search Findings, and read the row's Status and Checked on.
+- When you learn something a decision, question or term depends on, add a finding linked to them: one observation per row, a sentence specific enough to check, Evidence and Source filled in, Checked on today.
+- Set Status to Observed (seen in data or code) or Inferred (your reading of it). Only a person sets Confirmed.
+- When one proves wrong, set it to Overturned, add the corrected finding as a new row linked through Corrects, and check everything linked to the old one.
+- Counts, IDs and roles, not names, unless a name is needed.
+
 
 Context index: the index is injected at session start and updated as Notion changes. Fetch the full page by ID before acting on a decision or requirement, and use the index's `context` command to load another bounded context's titles.
 
@@ -44,7 +53,7 @@ Requirements: read the ones for the bounded context being worked on before build
 Don't:
 - write a local copy of any of these databases (no GLOSSARY.md, no docs/decisions/);
 - rename an Agreed term in code;
-- mark anything Agreed or Accepted.
+- mark anything Agreed, Accepted or Confirmed.
 ````
 
-`{LEGACY_SENTENCE}` is ` Legacy table and column names never become glossary rows.` when the team is replacing a legacy system, and empty otherwise. `{TRACKER_COLUMN}` is the name of the Requirements links column, for example "Linear tickets". `{LANGUAGE_COLUMNS}` names the Glossary's language columns, for example ` or Spanish`, and is empty when the product is shown in one language only.
+`{LEGACY_SENTENCE}` is ` Legacy table and column names never become glossary rows.` when the team is replacing a legacy system, and empty otherwise. `{LEGACY_OR}` is `the legacy system, ` in the first Findings line and `the legacy system or ` in the second when the team is replacing one, and empty otherwise. `{TRACKER_COLUMN}` is the name of the Requirements links column, for example "Linear tickets". `{LANGUAGE_COLUMNS}` names the Glossary's language columns, for example ` or Spanish`, and is empty when the product is shown in one language only.

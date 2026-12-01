@@ -298,6 +298,11 @@ func (m *Mock) value(p Property, pg *page) object {
 			}
 		}
 		return object{"relation": links, "has_more": false}
+	case "date":
+		if day := asText(v); day != "" {
+			return object{"date": object{"start": day, "end": nil, "time_zone": nil}}
+		}
+		return object{"date": nil}
 	}
 	return object{p.Type: nil}
 }

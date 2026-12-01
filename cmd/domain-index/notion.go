@@ -277,6 +277,9 @@ func propertyValue(raw json.RawMessage) value {
 			Prefix *string  `json:"prefix"`
 			Number *float64 `json:"number"`
 		} `json:"unique_id"`
+		Date *struct {
+			Start *string `json:"start"`
+		} `json:"date"`
 	}
 	if len(raw) == 0 || json.Unmarshal(raw, &p) != nil {
 		return value{}
@@ -315,6 +318,12 @@ func propertyValue(raw json.RawMessage) value {
 			return value{text: oneLine(*p.UniqueID.Prefix) + "-" + number, isText: true}
 		}
 		return value{text: number, isText: true}
+	case "date":
+		// The day only: a finding says when it was checked, not the hour.
+		if p.Date == nil || p.Date.Start == nil {
+			return value{}
+		}
+		return value{text: firstRunes(oneLine(*p.Date.Start), 10), isText: true}
 	}
 	return value{}
 }
@@ -420,6 +429,9 @@ func parseSchema(db string, ds *dataSource) *schema {
 		}
 	}
 	for _, key := range columnKeys {
+		if only := columnOnlyIn[key]; only != "" && only != db {
+			continue
+		}
 		s.Props[key] = pick(byName(columnNames[key]))
 	}
 	s.BcOptions = options(byName(columnNames["bc"]))
@@ -456,7 +468,7 @@ func parseSchema(db string, ds *dataSource) *schema {
 	return s
 }
 
-// A row of any of the four databases, with only what the index and the mirror read.
+// A row of any of the databases, with only what the index and the mirror read.
 type row struct {
 	ID     string   `json:"id"`
 	DB     string   `json:"db,omitempty"`
@@ -475,7 +487,12 @@ type row struct {
 	Avoid        string   `json:"avoid,omitempty"`
 	Refers       []string `json:"refers,omitempty"`
 	Summary      string   `json:"summary,omitempty"`
-	Edited       string   `json:"edited,omitempty"`
+	// A finding's own columns; Terms links the glossary rows it bears on.
+	Evidence string   `json:"evidence,omitempty"`
+	Source   string   `json:"source,omitempty"`
+	Checked  string   `json:"checked,omitempty"`
+	Terms    []string `json:"terms,omitempty"`
+	Edited   string   `json:"edited,omitempty"`
 }
 
 type page struct {
@@ -494,19 +511,23 @@ func toRow(s *schema, p *page) *row {
 		return propertyValue(p.Properties[ref.Name])
 	}
 	r := &row{
-		ID:      strings.ReplaceAll(p.ID, "-", ""),
-		Title:   get("title").str(),
-		UID:     get("uid").text,
-		Status:  get("status").text,
-		Built:   get("built").text,
-		Bcs:     []string{},
-		Kind:    get("kind").text,
-		Def:     get("def").str(),
-		About:   get("about").list,
-		Avoid:   get("avoid").str(),
-		Refers:  get("refers").list,
-		Summary: get("summary").str(),
-		Edited:  p.LastEditedTime,
+		ID:       strings.ReplaceAll(p.ID, "-", ""),
+		Title:    get("title").str(),
+		UID:      get("uid").text,
+		Status:   get("status").text,
+		Built:    get("built").text,
+		Bcs:      []string{},
+		Kind:     get("kind").text,
+		Def:      get("def").str(),
+		About:    get("about").list,
+		Avoid:    get("avoid").str(),
+		Refers:   get("refers").list,
+		Summary:  get("summary").str(),
+		Evidence: get("evidence").str(),
+		Source:   get("source").str(),
+		Checked:  get("checked").text,
+		Terms:    get("terms").list,
+		Edited:   p.LastEditedTime,
 	}
 	if r.Title == "" {
 		r.Title = "(untitled)"
@@ -638,14 +659,26 @@ func contains(list []string, s string) bool {
 
 type rowSet map[string][]*row
 
+// loaded gives the databases that have a schema, in the order of `databases`.
+func loaded(schemas map[string]*schema) []string {
+	var dbs []string
+	for _, db := range databases {
+		if schemas[db] != nil {
+			dbs = append(dbs, db)
+		}
+	}
+	return dbs
+}
+
 func loadRows(n *notionClient, schemas map[string]*schema) (rowSet, error) {
-	found := make([][]*row, len(databases))
-	err := parallel(len(databases), func(i int) error {
+	dbs := loaded(schemas)
+	found := make([][]*row, len(dbs))
+	err := parallel(len(dbs), func(i int) error {
 		var where filter
-		if databases[i] == "openQuestions" {
+		if dbs[i] == "openQuestions" {
 			where = statusFilter(schemas["openQuestions"], "Open")
 		}
-		rows, err := queryRows(n, schemas[databases[i]], where)
+		rows, err := queryRows(n, schemas[dbs[i]], where)
 		found[i] = rows
 		return err
 	})
@@ -653,7 +686,7 @@ func loadRows(n *notionClient, schemas map[string]*schema) (rowSet, error) {
 		return nil, err
 	}
 	rows := rowSet{}
-	for i, db := range databases {
+	for i, db := range dbs {
 		rows[db] = found[i]
 	}
 	return rows, nil

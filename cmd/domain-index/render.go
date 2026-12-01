@@ -281,7 +281,7 @@ func render(st *state, lv level, notice string) rendered {
 
 	// Tier 1: columns and options, read live
 	dbLines := []string{"## Databases (columns read live from Notion)"}
-	for _, db := range databases {
+	for _, db := range loaded(schemas) {
 		s := schemas[db]
 		line := fmt.Sprintf("%s (collection://%s): %s.", labels[db], s.ID, strings.Join(s.Columns, ", "))
 		if len(s.StatusOptions) > 0 {

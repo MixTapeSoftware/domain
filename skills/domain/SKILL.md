@@ -1,11 +1,11 @@
 ---
 name: domain
-description: Use before naming anything in code (a class, type, table, field, event, endpoint or UI label), even in a one-line change; when asking what a domain word means, what it's related to or which word to use for something; when making a decision worth recording; when building something a decision or requirement describes; when a person asks to add or change a requirement; when raising an open question; or when asked to set up a glossary, decision log and requirements in Notion. The team's shared language, decisions, open questions and requirements live in four linked Notion databases (Glossary, Decisions, Open questions, Requirements); this skill reads them first and writes to them by the team's rules.
+description: Use before naming anything in code (a class, type, table, field, event, endpoint or UI label), even in a one-line change; when asking what a domain word means, what it's related to or which word to use for something; when making a decision worth recording; when building something a decision or requirement describes; when a person asks to add or change a requirement; when raising an open question; before relying on, or after learning, something about a legacy system, a customer's data or another system's files; or when asked to set up a glossary, decision log and requirements in Notion. The team's shared language, decisions, open questions, requirements and findings live in five linked Notion databases (Glossary, Decisions, Open questions, Requirements, Findings); this skill reads them first and writes to them by the team's rules.
 ---
 
 # Domain: shared language, decisions and requirements in Notion
 
-A team keeps its shared vocabulary, the reasons behind its choices, the questions it still has to answer and what the product must do in four linked Notion databases. People and agents read the same rows. Nothing is copied into the code repository: Notion is the only copy, so product people and domain experts without repository access can take part, and anyone can build views, dashboards and automations on it.
+A team keeps its shared vocabulary, the reasons behind its choices, the questions it still has to answer, what the product must do and what it has observed about the world it builds for in five linked Notion databases. People and agents read the same rows. Nothing is copied into the code repository: Notion is the only copy, so product people and domain experts without repository access can take part, and anyone can build views, dashboards and automations on it.
 
 Every row is tagged with its **Bounded context** (subsystems with clear boundaries). Always write the column name in full, "Bounded context". "Context" alone is easy to misread as the context window.
 
@@ -22,9 +22,9 @@ The plugin's hooks put an index of the databases into each session: column names
 
 - The index points to pages; it doesn't replace them. Before acting on a decision or requirement, fetch its page by the ID at the end of its line.
 - To load the titles for another bounded context, run the command the index prints, for example `sh "<plugin>/bin/domain-index" context "Payments"`. The launcher sits at `../../bin/domain-index` from this skill's folder.
-- The same command answers questions from a local copy of the four databases, which it keeps in step with Notion:
-  - `search "<text>"` lists matching rows from all four, best match first. Narrow with `--type` (glossary, decisions, questions, requirements), `--status` and `--context "<bounded context>"`; with a filter and no text it lists every row the filter allows.
-  - `term "<name>"` gives a glossary row with what it replaces, refers to and is referred to by, its events, and the decisions, requirements and open questions that use the word. A word in a row's Avoid, or a Deprecated term, leads to the term to use.
+- The same command answers questions from a local copy of the databases, which it keeps in step with Notion:
+  - `search "<text>"` lists matching rows from all of them, best match first. Narrow with `--type` (glossary, decisions, questions, requirements, findings), `--status` and `--context "<bounded context>"`; with a filter and no text it lists every row the filter allows. A finding's Evidence and Source are searched too, so a table or file name finds what was observed in it.
+  - `term "<name>"` gives a glossary row with what it replaces, refers to and is referred to by, its events, the findings linked to it, and the decisions, requirements and open questions that use the word. A word in a row's Avoid, or a Deprecated term, leads to the term to use.
   - `governing <path>` lists the live decisions, requirements and open questions for the bounded context a file belongs to, plus those that span contexts.
 - The local copy holds titles, definitions and summaries, not page bodies, and can be a few minutes behind Notion. It finds rows; it doesn't replace fetching the page before you act, or the Glossary query that confirms a term.
 - If the index says it's unavailable, or isn't there, query Notion through the MCP instead.
@@ -78,7 +78,7 @@ Write a decision when a word is split or merged, a boundary between bounded cont
 
 - Before building, read the open questions for the bounded context. Raise one your work depends on; don't settle it by picking a behavior in code.
 - Add a question only a person can answer, as a row in Open questions (never in a page body): the question as one sentence, Provenance (who raised it, when, where, with a link), Bounded context, and the Requirements its answer affects. A question about the context map has a bounded context and no requirement. Leave Owner empty.
-- Never answer a question yourself. If the code or the legacy system suggests an answer, write it in Answer as a finding that says where you found it, and leave Status at Open for a person to confirm.
+- Never answer a question yourself. If the code or the legacy system suggests an answer, add a row to Findings that says what you saw and where, link it to the question, and leave the question's Status at Open for a person to answer. A project set up before Findings has no Findings row in its AGENTS.md: there, write the probable answer in Answer, saying where you found it, and suggest running setup again to add Findings.
 - Never delete a question. One that no longer matters is Dropped, by a person.
 
 ## Requirements
@@ -90,6 +90,18 @@ Write a decision when a word is split or merged, a boundary between bounded cont
 - Page body: acceptance criteria first, as a numbered list a test could check; then a Mermaid diagram wherever a picture says it faster; no open questions (those are rows in Open questions, linked in Questions).
 - Status starts and stays at Proposed. Only a person makes a requirement Agreed, Deferred or Dropped. A replacement is a new page; the old one becomes Superseded and names it.
 
+## Findings
+
+A finding is something observed about the world the product is built for: how a legacy system really stores something, what a customer's data shows, what a vendor's file contains. It records what was seen, where and when, so that when it proves wrong, what leaned on it can be found. It can be wrong, and it never defines a term or makes a decision: a meaning goes in the Glossary, a choice in Decisions, and what only a person can answer in Open questions.
+
+- Before relying on something you believe about a legacy system or a customer's data, search Findings (`search --type findings "<words>"`, or a query). If there's a row, read its Status and Checked on before you build on it. An Inferred finding, or one checked long ago, may need checking again.
+- When you learn something a decision, a question or a term depends on, add a finding: the Finding as one sentence specific enough to check ("18 of 81 ranches have no lots", not "lots are rare"), Evidence with the numbers or quotes, Source precise enough to look again (a table and column, a file path and branch, a URL, or who said it), Checked on today, Bounded context, Found by (you, and the person you're working with), and links to the glossary rows, decisions and open questions that depend on it. One observation per row. Longer evidence (query results, tables, excerpts) goes in the page body.
+- Set Status to Observed when you saw it directly in data or code, and Inferred when it's your reading of what you saw. Only a person sets Confirmed.
+- When you check a finding again and it still holds, update Checked on.
+- When a finding proves wrong, set it to Overturned and keep it. Add the corrected finding as a new row, link it to the old one through Corrects, then check every decision, question and glossary row linked to the old one, and tell the person which may need revisiting. Don't change them yourself.
+- A finding that suggests an answer to an open question is linked to it. The question stays Open for a person to answer.
+- Counts, IDs and roles, not names, where a name isn't needed. Never copy customers' records into the evidence.
+
 ## Agreed is not built
 
 - Read Built before relying on a decision or requirement. Status says what was agreed; Built says what exists.
@@ -99,9 +111,9 @@ Write a decision when a word is split or merged, a boundary between bounded cont
 ## What agents never do
 
 - Write a local copy of these databases: no GLOSSARY.md, no docs/decisions/.
-- Write a secret (a token, password, key or connection string) or personal data about customers or users (names, contact details, account or order details) to Notion: not in a row, a page, an Answer finding or a Provenance. Say where it lives instead, such as "the limit is set in the payments service's config".
+- Write a secret (a token, password, key or connection string) or personal data about customers or users (names, contact details, account or order details) to Notion: not in a row, a page, a finding's evidence or a Provenance. Say where it lives instead, such as "the limit is set in the payments service's config".
 - Rename an Agreed term in code.
-- Mark a term Agreed, a decision Accepted, or a requirement anything beyond Proposed.
+- Mark a term Agreed, a decision Accepted, a finding Confirmed, or a requirement anything beyond Proposed.
 - Rename a select or multi-select option through the Notion API or MCP. That clears the option from every row that has it. Ask a person to rename it in Notion's property settings, which keeps the values. Renaming a whole property is safe, but property names are what people's views, dashboards and automations depend on, so a rename is a decision, announced to whoever builds on the databases.
 
 ## Working with Notion

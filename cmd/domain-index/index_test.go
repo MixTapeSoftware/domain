@@ -68,10 +68,11 @@ func startMock(t *testing.T, fixture *mocknotion.Fixture) (*mocknotion.Mock, str
 }
 
 type project struct {
-	branch string
-	files  []string
-	index  map[string]any
-	extra  map[string]any
+	branch  string
+	files   []string
+	index   map[string]any
+	extra   map[string]any
+	without []string // databases the config leaves out
 }
 
 func gitIn(t *testing.T, dir string, args ...string) {
@@ -105,7 +106,9 @@ func makeProject(t *testing.T, p project) string {
 	}
 	databases := map[string]any{}
 	for db, id := range mocknotion.DataSourceIDs {
-		databases[db] = map[string]string{"dataSourceId": id}
+		if !contains(p.without, db) {
+			databases[db] = map[string]string{"dataSourceId": id}
+		}
 	}
 	if p.index == nil {
 		p.index = map[string]any{}
@@ -280,7 +283,7 @@ func TestWithNoBoundedContextWorkedOutEveryTitleIsListedWhenItFits(t *testing.T)
 func TestOverBudgetDefinitionsAreShortenedFirstThenTitlesBecomeCounts(t *testing.T) {
 	// The index prints the program's absolute path once, so the budget allows for it:
 	// otherwise a deeper checkout needs a different budget to reach the same level.
-	budget := 1300 + int(math.Ceil(float64(len(binary))/3.5))
+	budget := 1400 + int(math.Ceil(float64(len(binary))/3.5))
 	dir := makeProject(t, project{index: map[string]any{"budgetTokens": budget}})
 	r := run(t, dir, []string{"full", "--stats"}, runOptions{})
 	match(t, r.stdout, fmt.Sprintf(`Shortened to fit the index budget \(%d tokens`, budget))
