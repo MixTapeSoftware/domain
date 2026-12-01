@@ -2,7 +2,7 @@ package mocknotion
 
 // A made-up online-orders domain, used by the mock Notion server, the tests
 // and the recall eval. Rows are listed in creation order, so unique IDs
-// (ADR-1, OQ-1, REQ-1, …) follow the order below. A relation's Extra names the
+// (ADR-1, OQ-1, REQ-1, FND-1, …) follow the order below. A relation's Extra names the
 // database it links to, and rows give a relation's value as the titles of the
 // rows it links to; the mock turns them into page IDs.
 
@@ -13,10 +13,11 @@ var DataSourceIDs = map[string]string{
 	"decisions":     "22222222-2222-4222-8222-222222222222",
 	"openQuestions": "33333333-3333-4333-8333-333333333333",
 	"requirements":  "44444444-4444-4444-8444-444444444444",
+	"findings":      "55555555-5555-4555-8555-555555555555",
 }
 
 // Databases is the order the fixture's databases are made in.
-var Databases = []string{"glossary", "decisions", "openQuestions", "requirements"}
+var Databases = []string{"glossary", "decisions", "openQuestions", "requirements", "findings"}
 
 // Property is one column. Options holds a select's choices; Extra holds a unique
 // ID's prefix, or the database a relation links to.
@@ -63,6 +64,7 @@ func OnlineOrders() *Fixture {
 				{Name: "Replaces", Type: "relation", Extra: "glossary"},
 				{Name: "Replaced by", Type: "relation", Extra: "glossary"},
 				{Name: "Decision record", Type: "relation", Extra: "decisions"},
+				{Name: "Findings", Type: "relation", Extra: "findings"},
 				{Name: "Changed by", Type: "last_edited_by"},
 				{Name: "Changed on", Type: "last_edited_time"},
 			}},
@@ -79,6 +81,7 @@ func OnlineOrders() *Fixture {
 				{Name: "Supersedes", Type: "relation"},
 				{Name: "Superseded by", Type: "relation"},
 				{Name: "Glossary rows", Type: "relation"},
+				{Name: "Findings", Type: "relation", Extra: "findings"},
 				{Name: "Decided by", Type: "people"},
 				{Name: "Decided on", Type: "date"},
 				{Name: "Created", Type: "created_time"},
@@ -94,6 +97,7 @@ func OnlineOrders() *Fixture {
 				{Name: "Bounded context", Type: "multi_select", Options: bc("Spans contexts")},
 				{Name: "Requirements", Type: "relation"},
 				{Name: "Decision", Type: "relation"},
+				{Name: "Findings", Type: "relation", Extra: "findings"},
 				{Name: "Counts as open", Type: "formula"},
 				{Name: "Created", Type: "created_time"},
 			}},
@@ -112,6 +116,22 @@ func OnlineOrders() *Fixture {
 				{Name: "Questions", Type: "relation"},
 				{Name: "Open questions", Type: "rollup"},
 				{Name: "Linear tickets", Type: "rich_text"},
+				{Name: "Created", Type: "created_time"},
+			}},
+			"findings": {Title: "Findings", Properties: []Property{
+				{Name: "Finding", Type: "title"},
+				{Name: "FND", Type: "unique_id", Extra: "FND"},
+				{Name: "Evidence", Type: "rich_text"},
+				{Name: "Source", Type: "rich_text"},
+				{Name: "Checked on", Type: "date"},
+				{Name: "Status", Type: "select", Options: list("Observed", "Inferred", "Confirmed", "Overturned")},
+				{Name: "Bounded context", Type: "multi_select", Options: bc("Spans contexts")},
+				{Name: "Glossary terms", Type: "relation", Extra: "glossary"},
+				{Name: "Decisions", Type: "relation", Extra: "decisions"},
+				{Name: "Open questions", Type: "relation", Extra: "openQuestions"},
+				{Name: "Corrects", Type: "relation", Extra: "findings"},
+				{Name: "Corrected by", Type: "relation", Extra: "findings"},
+				{Name: "Found by", Type: "rich_text"},
 				{Name: "Created", Type: "created_time"},
 			}},
 		},
@@ -157,6 +177,12 @@ func OnlineOrders() *Fixture {
 				{"Requirement": "Refund a cancelled order automatically", "Status": "Proposed", "Built": "Not built", "Bounded context": list("Payments")},
 				{"Requirement": "Customer sees each shipment's tracking link", "Status": "Proposed", "Built": "Partly", "Bounded context": list("Shipping")},
 				{"Requirement": "Hold stock for a customer during checkout", "Status": "Deferred", "Bounded context": list("Catalog")},
+			},
+			"findings": {
+				{"Finding": "Most orders leave in one shipment: 912 of 1,000 in October", "Status": "Observed", "Bounded context": list("Shipping"), "Checked on": "2026-11-12", "Evidence": "912 one shipment, 71 two, 17 three or more.", "Source": "Warehouse export, shipments table, October", "Found by": "Engineering", "Glossary terms": list("Shipment", "Order"), "Decisions": list("Allow split shipments from one warehouse")},
+				{"Finding": "The old shop stores a refund as a negative payment", "Status": "Overturned", "Bounded context": list("Payments"), "Checked on": "2026-10-02", "Evidence": "Read from a sample of the payments.amount column.", "Source": "Old shop database, payments.amount", "Glossary terms": list("Refund"), "Corrected by": list("Refunds sit in their own table in the old shop, linked to the payment")},
+				{"Finding": "Refunds sit in their own table in the old shop, linked to the payment", "Status": "Confirmed", "Bounded context": list("Payments"), "Checked on": "2026-11-03", "Evidence": "refunds.payment_id points at payments.id; 0 negative amounts in payments.", "Source": "Old shop database, refunds table", "Glossary terms": list("Refund", "Payment"), "Corrects": list("The old shop stores a refund as a negative payment"), "Open questions": list("Who approves refunds above the automatic limit?")},
+				{"Finding": "Carts are left unordered after about a day: median 26 hours", "Status": "Inferred", "Bounded context": list("Ordering"), "Checked on": "2026-11-18", "Evidence": "Median time from a cart's last change to its expiry in the old shop.", "Source": "Old shop database, carts.updated_at", "Glossary terms": list("Cart")},
 			},
 		},
 	}
