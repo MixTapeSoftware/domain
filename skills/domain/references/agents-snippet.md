@@ -38,7 +38,7 @@ Findings: what was observed about {LEGACY_OR}customers' data, files and other sy
 - When you learn something a decision, question or term depends on, add a finding linked to them: one observation per row, a sentence specific enough to check, Evidence and Source filled in, Checked on today.
 - Set Status to Observed (seen in data or code) or Inferred (your reading of it). Only a person sets Confirmed.
 - When one proves wrong, set it to Overturned, add the corrected finding as a new row linked through Corrects, and check everything linked to the old one.
-- Counts, IDs and roles, not names, unless a name is needed.
+- Never put a customer's or user's name, contact details, or account or order details in a finding (its title, Evidence, Source or page body), and never copy their records or a secret into one. Use counts, IDs and roles, and say where the data lives.
 
 
 Context index: the index is injected at session start and updated as Notion changes. Fetch the full page by ID before acting on a decision or requirement, and use the index's `context` command to load another bounded context's titles.

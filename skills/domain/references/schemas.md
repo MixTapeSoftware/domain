@@ -98,7 +98,7 @@ The other databases hold choices: the Glossary what a word means, Decisions what
 | Finding | Title | One sentence stating what was observed, specific enough to check: "18 of 81 ranches have no lots", not "lots are rare" |
 | FND | Unique ID | |
 | Evidence | Text | The numbers or quotes that support it. Longer evidence (query results, tables, excerpts) goes in the page body |
-| Source | Text | Where it was observed, precisely enough to look again: a table and column, a file path and branch, a URL, or who said it |
+| Source | Text | Where it was observed, precisely enough to look again: a table and column, a file path and branch, a URL, or who said it (a teammate by name, anyone else by role) |
 | Checked on | Date | When it was observed, or last checked and found to hold |
 | Status | Select: Observed, Inferred, Confirmed, Overturned | Observed: seen directly in data or code. Inferred: a reading of what was seen. Confirmed: a person with authority said so; only a person sets it. Overturned: shown wrong; the row is kept and Corrected by links what replaced it |
 | Bounded context | Multi-select, as on Decisions | |
@@ -109,7 +109,7 @@ The other databases hold choices: the Glossary what a word means, Decisions what
 | Found by | Text | Who found it: a person, or an agent and the person it was working with |
 | Created | Created time | |
 
-The page body holds longer evidence: query results, tables, excerpts. Counts, IDs and roles only: never names, contact details or account details of customers or users, and never a copy of their records.
+The page body holds longer evidence: query results, tables, excerpts. In the body and in every property, counts, IDs and roles only: never names, contact details or account details of customers or users, and never a copy of their records.
 
 ## Creating them through the Notion MCP
 
@@ -242,7 +242,7 @@ CREATE TABLE (
   "Finding" TITLE COMMENT 'One sentence stating what was observed, specific enough to check: "18 of 81 ranches have no lots", not "lots are rare"',
   "FND" UNIQUE_ID PREFIX 'FND',
   "Evidence" RICH_TEXT COMMENT 'The numbers or quotes that support it. Longer evidence (query results, tables, excerpts) goes in the page body',
-  "Source" RICH_TEXT COMMENT 'Where it was observed, precisely enough to look again: a table and column, a file path and branch, a URL, or who said it',
+  "Source" RICH_TEXT COMMENT 'Where it was observed, precisely enough to look again: a table and column, a file path and branch, a URL, or who said it (a teammate by name, anyone else by role)',
   "Checked on" DATE COMMENT 'When it was observed, or last checked and found to hold',
   "Status" SELECT('Observed':blue, 'Inferred':yellow, 'Confirmed':green, 'Overturned':gray) COMMENT 'Observed: seen directly in data or code. Inferred: a reading of what was seen. Confirmed: a person with authority said so; only a person sets it. Overturned: shown wrong; the row is kept and Corrected by links what replaced it',
   "Bounded context" MULTI_SELECT({BC}, 'Spans contexts':gray) COMMENT 'Which bounded contexts it touches',

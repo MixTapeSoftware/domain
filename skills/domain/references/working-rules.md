@@ -63,7 +63,7 @@ How the {PRODUCT} team keeps its shared language, decisions, open questions, req
 ## What never goes in
 
 - No secrets (tokens, passwords, keys, connection strings) and no personal data about customers or users (names, contact details, account or order details), from people or agents, anywhere in these pages. Say where such things live instead.
-- Findings' evidence uses counts, IDs and roles where a name isn't needed, and never copies customers' records.
+- In Findings this covers the whole row: the title, Evidence, Source and page body use counts, IDs and roles, never a customer's or user's name, and never copy their records.
 
 ## Changing the databases themselves
 
