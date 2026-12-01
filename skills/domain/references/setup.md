@@ -125,7 +125,7 @@ Fetch each of the four data sources and check them against `schemas.md`: every p
 
 ## 9. Write the project config
 
-If you're working in the project's repository, write `.domain/config.json` (and nothing else in the repository). It holds no secrets and is meant to be committed. The index script keeps its cache outside the repository, in the user's cache directory. `tokenEnv` must name a variable with NOTION in it; the script refuses any other. If the file exists, update its Notion values and keep the person's paths, budget and interval.
+If you're working in the project's repository, write `.domain/config.json` (and nothing else in the repository). It holds no secrets and is meant to be committed. The index program keeps its cache outside the repository, in the user's cache directory. `tokenEnv` must name a variable with NOTION in it; the program refuses any other. If the file exists, update its Notion values and keep the person's paths, budget and interval.
 
 ```json
 {
@@ -160,4 +160,4 @@ Print, in this order:
 2. What setup created and what it found already there, as two short lists.
 3. Anything they have to do by hand, from steps 4, 7 and 8.
 4. "Notion opened each new diagram in split view: switch each to Preview from the block's menu." Name the pages that have diagrams.
-5. For the session index hooks: create a read-only Notion integration (only the "Read content" capability), add it to the dashboard page under ••• → Connections, and put its secret in `NOTION_TOKEN` in their shell profile, never in a file the repository tracks. `node <plugin>/scripts/domain-index.mjs --doctor` checks the result. In Codex, they also review and trust the plugin's hooks in `/hooks`.
+5. For the session index hooks: create a read-only Notion integration (only the "Read content" capability), add it to the dashboard page under ••• → Connections, and put its secret in `NOTION_TOKEN` in their shell profile, never in a file the repository tracks. `sh <plugin>/bin/domain-index --doctor` checks the result. In Codex, they also review and trust the plugin's hooks in `/hooks`.

@@ -1,0 +1,115 @@
+#!/bin/sh
+# Finds the domain-index program for this machine and runs it.
+#
+# The program is one binary per platform, published with each release of this
+# plugin. The first time it's needed, this script downloads the one for this
+# machine, checks it against bin/checksums.txt (which is committed with the plugin,
+# so a release can't be swapped for something else) and keeps it in the user's cache
+# directory. After that it only runs it.
+#
+# Like the program, a hook that can't get what it needs says so in one line, or
+# nothing, and exits 0, so a session always starts.
+#
+#   DOMAIN_INDEX_BIN       run this binary instead (development)
+#   DOMAIN_INDEX_RELEASES  download from here instead of GitHub (tests)
+
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" 2>/dev/null && pwd) || exit 0
+# The program prints this as the command an agent runs to call it again.
+export DOMAIN_INDEX_LAUNCHER="$here/domain-index"
+
+if [ -n "${DOMAIN_INDEX_BIN:-}" ]; then
+  exec "$DOMAIN_INDEX_BIN" "$@"
+fi
+
+mode=${1:-full}
+
+unavailable() {
+  # delta runs before every prompt, so it stays quiet; full has said it already.
+  if [ "$mode" != delta ]; then
+    printf 'Domain index unavailable: %s. Use the Notion MCP to read the Glossary, Decisions, Open questions and Requirements.\n' "$1"
+  fi
+  exit 0
+}
+
+# A hook in a project that isn't set up prints nothing, so it needs nothing either:
+# stop before working out the platform or downloading anything.
+if [ "$mode" = full ] || [ "$mode" = delta ]; then
+  if [ -z "${DOMAIN_CONFIG:-}" ]; then
+    dir=$PWD
+    while [ ! -f "$dir/.domain/config.json" ]; do
+      if [ -e "$dir/.git" ] || [ -z "$dir" ]; then
+        exit 0
+      fi
+      dir=${dir%/*}
+    done
+  fi
+fi
+
+case "$(uname -s)" in
+  Darwin) os=darwin ;;
+  Linux) os=linux ;;
+  *) unavailable "there is no domain-index build for $(uname -s)" ;;
+esac
+case "$(uname -m)" in
+  x86_64 | amd64) arch=amd64 ;;
+  arm64 | aarch64) arch=arm64 ;;
+  *) unavailable "there is no domain-index build for $(uname -m)" ;;
+esac
+name="domain-index-$os-$arch"
+
+want=
+while read -r sum file; do
+  if [ "$file" = "$name" ]; then
+    want=$sum
+  fi
+done <"$here/checksums.txt"
+if [ -z "$want" ]; then
+  unavailable "the plugin's bin/checksums.txt has no entry for $name"
+fi
+
+# The same cache directory the program uses.
+if [ -n "${DOMAIN_CACHE_DIR:-}" ]; then
+  cache=$DOMAIN_CACHE_DIR
+elif [ "$os" = darwin ]; then
+  cache="$HOME/Library/Caches/domain-index"
+else
+  case "${XDG_CACHE_HOME:-}" in
+    /*) cache="$XDG_CACHE_HOME/domain-index" ;;
+    *) cache="$HOME/.cache/domain-index" ;;
+  esac
+fi
+# Named by its checksum, so a new release of the plugin fetches its own program.
+bin="$cache/bin/$name-$want"
+
+if [ -x "$bin" ]; then
+  exec "$bin" "$@"
+fi
+
+# Only a session start or a command an agent ran downloads; a prompt never waits for it.
+if [ "$mode" = delta ]; then
+  exit 0
+fi
+
+read -r version <"$here/VERSION" || unavailable "the plugin's bin/VERSION can't be read"
+url="${DOMAIN_INDEX_RELEASES:-https://github.com/MixTapeSoftware/domain/releases/download}/v$version/$name"
+command -v curl >/dev/null 2>&1 || unavailable "curl is needed to download the domain-index program"
+mkdir -p "$cache/bin" 2>/dev/null || unavailable "the cache directory $cache/bin can't be created"
+tmp="$bin.$$.tmp"
+if ! curl -fsSL --max-time 15 -o "$tmp" "$url" 2>/dev/null; then
+  rm -f "$tmp"
+  unavailable "the domain-index program couldn't be downloaded from $url"
+fi
+if command -v sha256sum >/dev/null 2>&1; then
+  got=$(sha256sum <"$tmp")
+else
+  got=$(shasum -a 256 <"$tmp")
+fi
+if [ "${got%% *}" != "$want" ]; then
+  rm -f "$tmp"
+  unavailable "the domain-index program downloaded from $url doesn't match the plugin's bin/checksums.txt"
+fi
+if ! chmod 755 "$tmp" || ! mv -f "$tmp" "$bin"; then
+  rm -f "$tmp"
+  unavailable "the domain-index program couldn't be saved in $cache/bin"
+fi
+exec "$bin" "$@"

@@ -32,7 +32,7 @@ Decisions: write one when a word is split or merged, a boundary between bounded 
 
 Open questions: read the open ones for the bounded context before building, and raise one your work depends on; don't settle it by picking a behavior in code. Add only questions a person can answer, never answer one, and record a probable answer as a finding with Status left Open.
 
-Context index: the index is injected at session start and updated as Notion changes. Fetch the full page by ID before acting on a decision or requirement, and use the script's context mode to load another bounded context's titles.
+Context index: the index is injected at session start and updated as Notion changes. Fetch the full page by ID before acting on a decision or requirement, and use the index's `context` command to load another bounded context's titles.
 
 Agreed is not built:
 - Read Built before relying on a decision or requirement.

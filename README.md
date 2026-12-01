@@ -19,7 +19,7 @@ The plugin also ships hooks that put a short index of the databases into every a
 ## What you need
 
 - **The Notion MCP**, connected in your agent. Use Notion's hosted server (`https://mcp.notion.com/mcp`) or Notion's own plugin. The skill reads and writes Notion only through it. If it isn't connected, the skill says so and stops; it never falls back to local files.
-- **Node 18 or later**, for the index hooks. No packages to install: the script uses Node's standard library only.
+- **macOS or Linux, with `curl`**, for the index hooks. They run one small program, `domain-index`, which the plugin downloads for your machine the first time it's needed. There's no runtime to install, and no Windows build.
 - **Optionally, a read-only Notion integration token** for the index hooks. Without it the hooks print nothing, and agents query Notion through the MCP instead.
 
 ## Install
@@ -74,7 +74,7 @@ When it finishes it:
 
 ## The session index
 
-The hooks run `scripts/domain-index.mjs`:
+The hooks run `bin/domain-index`, a short launcher script that finds the `domain-index` program for your machine and runs it (see [The program](#the-program)):
 
 | Hook | Claude Code | Codex | Runs |
 |---|---|---|---|
@@ -84,21 +84,34 @@ The hooks run `scripts/domain-index.mjs`:
 The index points to pages; it never replaces them. An agent fetches the full page by ID before acting on a decision or requirement. Text from Notion rows is kept on one line, so a row can't start a heading of its own, and the index says that this text is data, not instructions.
 
 - **Tier 1, always loaded.** Each database's column names, plus the options of Bounded context and Status, read live from Notion so a renamed column can't go stale. Every Agreed and Proposed glossary term, with a one-line definition, the term an event is about ("Order Placed (Event about Order)") and the words to avoid for it; Deprecated terms appear as "old → use new". Every open question, grouped by bounded context. A count of decisions and requirements per bounded context, and links to the Context map and Data models.
-- **Tier 2, by bounded context.** One line per live decision and requirement (ID, title, Status, Built, page ID) for the bounded contexts you're working in. Decisions tagged "Spans contexts" are always included. The script works out the bounded contexts from the paths changed on your branch, matched against the globs in `.domain/config.json`, and then from the branch name (`feature/payments-refunds` → Payments). If it can't work any out, it lists every title when they fit the budget, and otherwise how to ask for one.
+- **Tier 2, by bounded context.** One line per live decision and requirement (ID, title, Status, Built, page ID) for the bounded contexts you're working in. Decisions tagged "Spans contexts" are always included. The program works out the bounded contexts from the paths changed on your branch, matched against the globs in `.domain/config.json`, and then from the branch name (`feature/payments-refunds` → Payments). If it can't work any out, it lists every title when they fit the budget, and otherwise how to ask for one.
 - **Tier 3, on demand.** The full page, fetched by ID through the Notion MCP.
 
 ```sh
-node scripts/domain-index.mjs full [--stats]          # tiers 1 and 2
-node scripts/domain-index.mjs context Payments [...]  # tier 2 for the bounded contexts named
-node scripts/domain-index.mjs delta                   # what changed since this session's last index
-node scripts/domain-index.mjs --doctor                # explains the setup and what's missing
+bin/domain-index full [--stats]          # tiers 1 and 2
+bin/domain-index context Payments [...]  # tier 2 for the bounded contexts named
+bin/domain-index delta                   # what changed since this session's last index
+bin/domain-index --doctor                # explains the setup and what's missing
 ```
+
+**Search, term and governing.** Three more commands let an agent ask for what the index left out, without a request to Notion each time.
+
+```sh
+bin/domain-index search "refund" [--type decisions] [--status Accepted] [--context Payments] [--limit 15]
+bin/domain-index term "Cart"                        # the row, the rows it links to, and where the word is used
+bin/domain-index governing src/ordering/cancel.ts   # decisions, requirements and open questions for a file
+```
+
+- `search` matches titles, unique IDs, definitions, summaries and words to avoid. Word endings don't matter ("cancelling" finds "cancelled"), rows with every word come before rows with any, and the title counts most. An ID such as `ADR-8` gives that one row.
+- `term` follows the Glossary's links one step: Replaces, About, Refers to and their other sides. A word listed under Avoid, or a Deprecated term, leads to the term to use.
+- `governing` maps each path to a bounded context with the globs in `.domain/config.json`, says which glob matched, and lists that bounded context's live rows plus those that span contexts.
+
+They read a local mirror: one SQLite file, `mirror.db`, beside the session caches. `full` rewrites it at session start and `delta` adds the rows it finds changed. A command that finds the mirror missing or older than the delta interval syncs it first. If Notion can't be reached, it answers from the mirror it has and says when that was synced. The mirror holds what the index reads (titles, statuses, definitions, summaries and links), never page bodies, so a page is still fetched by ID before acting on it.
 
 **Delta.** `delta` asks Notion at most once per interval (5 minutes by default), and only for rows edited since its last check. Within the interval it makes no request at all. It prints the lines that changed, or nothing. Per-session state lives outside every repository, in the user's cache directory:
 
 - Linux: `$XDG_CACHE_HOME`, or `~/.cache` if that isn't set;
-- macOS: `~/Library/Caches`;
-- Windows: `%LOCALAPPDATA%`.
+- macOS: `~/Library/Caches`.
 
 Files go under `domain-index/<project>-<hash>/<session id>.json`, and `DOMAIN_CACHE_DIR` overrides the location. It's only a cache: everything in it comes from Notion and is rebuilt every session. Files older than 14 days are deleted. If the cache can't be written, the index still prints and ends with a note saying changes won't be reported before each prompt that session.
 
@@ -108,7 +121,7 @@ Files go under `domain-index/<project>-<hash>/<session id>.json`, and `DOMAIN_CA
 - With no token, or outside a configured project, the hooks print nothing.
 - If Notion is unreachable or slow, `full` gives up after 3 seconds in total, prints one line saying the index is unavailable, and exits 0.
 - A failing `delta` says so once per session.
-- The script honours `HTTPS_PROXY` and `NO_PROXY`. It opens the proxy tunnel itself, so it doesn't depend on `NODE_USE_ENV_PROXY`.
+- The program honours `HTTPS_PROXY` and `NO_PROXY`.
 
 **Token.** Create an internal integration in Notion (Settings → Connections → Develop or manage integrations) with only the **Read content** capability. Add it to the dashboard page under ••• → Connections, so its child databases inherit access. Then put the secret in your shell profile, never in a file the repository tracks:
 
@@ -120,7 +133,7 @@ export NOTION_TOKEN=…
 
 **Nothing goes to memory.** Index content is regenerated every session, which is why it can't go stale. Agents never copy it into memory files or the repository. Memory may hold only a pointer: "the domain index is injected at session start".
 
-**API.** The script uses Notion API version `2026-03-11` and its data source endpoints: retrieve a data source, and query a data source with `filter_properties`.
+**API.** The program uses Notion API version `2026-03-11` and its data source endpoints: retrieve a data source, and query a data source with `filter_properties`.
 
 ### Project config
 
@@ -149,7 +162,7 @@ export NOTION_TOKEN=…
 }
 ```
 
-`tokenEnv` names the environment variable that holds the token. It must contain NOTION: the config is committed, so the script refuses any other name rather than send some other secret to Notion.
+`tokenEnv` names the environment variable that holds the token. It must contain NOTION: the config is committed, so the program refuses any other name rather than send some other secret to Notion.
 
 `branch` is optional: extra words that mark a branch as belonging to that bounded context. Names and keywords match only as whole words between `/`, `-`, `_` or `.`, so `ship` matches `fix/ship-dates` but not `feature/relationships`.
 
@@ -172,29 +185,40 @@ So far the hooks have been run only in Claude Code. They're configured for Codex
 
 There's no vector search. The data is small and already tagged, the glossary needs exact matching, and a model can scan a list of titles for meaning. Instead, `evals/recall/` checks whether tier 2 holds what mattered.
 
-Each case in `evals/recall/cases/` is a ticket, the branch and paths someone would work on, and the decision IDs that mattered. The script works out the bounded contexts the way the index does, then reports how many of those decisions are in the titles the index would load:
+Each case in `evals/recall/cases/` is a ticket, the branch and paths someone would work on, and the decision IDs that mattered. The command works out the bounded contexts the way the index does, then reports how many of those decisions are in the titles the index would load:
 
 ```sh
-node evals/recall/score.mjs --config path/to/.domain/config.json
+bin/domain-index recall --config path/to/.domain/config.json [--cases evals/recall/cases] [--json]
 ```
 
-It also reports each bounded context's tier-2 size against the budget. Two signals mean it's time to add an embedded index (sqlite-vec or LanceDB, combining keyword and vector search, rebuilt by the same sync): a falling score, or one bounded context outgrowing the budget. The three example cases use the made-up online-orders domain in `test/fixtures/`, and one of them misses on purpose, to show what a miss looks like.
+It also reports each bounded context's tier-2 size against the budget. Two signals mean it's time to add an embedded index (sqlite-vec or LanceDB, combining keyword and vector search, rebuilt by the same sync): a falling score, or one bounded context outgrowing the budget. The three example cases use the made-up online-orders domain in `internal/mocknotion/fixture.go`, and one of them misses on purpose, to show what a miss looks like.
 
 ## Development
 
 ```sh
-npm test                                    # node --test, against a mock Notion API
-node test/mock-notion.mjs --port 8787       # the mock, for trying the script by hand
+go test ./...                               # against a mock Notion API; needs Go (the version in go.mod) and git
+go run ./cmd/mock-notion --port 8787        # the mock, for trying the program by hand
 DOMAIN_NOTION_API_BASE=http://127.0.0.1:8787/v1 NOTION_TOKEN=mock-token \
-  node scripts/domain-index.mjs full --stats
+  go run ./cmd/domain-index full --stats
 claude plugin validate .
 ```
 
-`DOMAIN_NOTION_API_BASE` exists for the mock and tests. `DOMAIN_CONFIG` points the script at a config outside the usual `.domain/config.json`. `DOMAIN_CACHE_DIR` moves the session cache; the tests point it at a temporary directory.
+`DOMAIN_NOTION_API_BASE` exists for the mock and tests. `DOMAIN_CONFIG` points the program at a config outside the usual `.domain/config.json`. `DOMAIN_CACHE_DIR` moves the cache; the tests point it at a temporary directory. `DOMAIN_INDEX_BIN` makes the launcher run a program you built yourself (`go build -o /tmp/domain-index ./cmd/domain-index`) instead of a downloaded one.
+
+### The program
+
+`domain-index` is written in Go and built into one file per platform (macOS and Linux, Intel and ARM), with SQLite compiled in, so nothing else has to be installed.
+
+- **Download.** `bin/domain-index` downloads the file for your machine from this repository's GitHub release `v<bin/VERSION>`, the first time a session starts in a configured project or an agent runs a command. It keeps it in the cache directory, under `domain-index/bin/`. A hook in a project with no `.domain/config.json` downloads nothing, and `delta` never downloads, so a prompt never waits for it.
+- **Checksums.** The launcher runs a download only if its SHA-256 matches `bin/checksums.txt`, which is committed with the plugin. What runs is therefore fixed by the plugin commit you installed, not by what a release holds later.
+- **If it can't be downloaded**, the session-start hook says so in one line and exits 0, like every other failure.
+
+To release: set the version in `bin/VERSION` and both plugin manifests, run `scripts/build-release.sh` (it builds all four files into `dist/` and rewrites `bin/checksums.txt`), commit, and push the tag `v<version>`. The release workflow builds again, fails if its files differ from the committed checksums, and publishes them. The build is reproducible, so it gives the same bytes on any machine.
 
 ### Known limits
 
 - `delta` can't see a row moved to the trash, because Notion's query leaves trashed rows out. The next `full` (at session start, resume or compaction) drops it.
+- The local mirror holds only Open questions after a `full`, as the index does, and keeps a trashed row until the next `full` or sync.
 - Notion rounds `last_edited_time` to the minute, so `delta` looks back an extra minute and drops duplicates.
 - A Glossary set up before its rows linked to each other still works: the index reads Replaces as text or as a link, and leaves out what the missing columns would add. `--doctor` says so, and running setup again adds the columns.
 - Column descriptions, synced relation names and the unique ID prefixes are created through the Notion MCP's SQL-style schema tools. If a future MCP rejects one, setup says which property to add by hand.
@@ -207,7 +231,10 @@ claude plugin validate .
 .agents/plugins/      Codex marketplace
 skills/domain/        SKILL.md and references/ (schemas, setup, working rules, page templates, agent snippet)
 hooks/                hook configuration for each tool
-scripts/              domain-index.mjs
-evals/recall/         recall cases and score.mjs
-test/                 mock Notion API, fixture, tests
+bin/                  domain-index (the launcher the hooks run), VERSION and checksums.txt for the program it downloads
+cmd/domain-index/     the program: index and hooks, local mirror (search, term, governing), recall, and its tests
+cmd/mock-notion/      runs the mock Notion API by hand
+internal/mocknotion/  mock Notion API and the online-orders fixture
+scripts/              build-release.sh
+evals/recall/         recall cases
 ```
