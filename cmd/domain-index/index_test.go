@@ -330,6 +330,27 @@ func TestDeltaPrintsOnlyWhatChangedAndNothingOnASecondRun(t *testing.T) {
 	equal(t, run(t, dir, []string{"delta", "--session", session, "--force"}, o).stdout, "")
 }
 
+func TestDeltaKeepsReportingChangesAfterTheConfigGainsFindingsDuringASession(t *testing.T) {
+	mock, address := startMock(t, mocknotion.OnlineOrders())
+	o := runOptions{apiBase: address}
+	dir := makeProject(t, project{without: []string{"findings"}})
+	session := "session-upgrade"
+	run(t, dir, []string{"full", "--session", session}, o)
+
+	// Setup, run again during the session, adds Findings to the config.
+	file := filepath.Join(dir, ".domain", "config.json")
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	findings := fmt.Sprintf(`"databases":{"findings":{"dataSourceId":%q},`, mocknotion.DataSourceIDs["findings"])
+	os.WriteFile(file, []byte(strings.Replace(string(data), `"databases":{`, findings, 1)), 0o644)
+
+	mock.Edit("glossary", "Order Cancelled", mocknotion.Fields{"Status": "Agreed"})
+	changed := run(t, dir, []string{"delta", "--session", session, "--force"}, o).stdout
+	match(t, changed, `(?m)^~ Glossary · Ordering: Order Cancelled \(Event about Order\)`)
+}
+
 func TestAfterAFailedDeltaTheNextPromptWithinTheIntervalAsksNotionNothing(t *testing.T) {
 	flaky, address := startMock(t, mocknotion.OnlineOrders())
 	o := runOptions{apiBase: address}

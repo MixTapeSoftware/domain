@@ -710,9 +710,8 @@ func (m *mirror) renderTerm(name, note string) string {
 		group("Events", l.events)
 		group("Refers to", l.refersTo)
 		group("Referred to by", l.referredToBy)
-		if r.Status == "Deprecated" {
-			continue
-		}
+		// Findings are linked, so a Deprecated row keeps them: they're often about the
+		// system that used the old word.
 		var findings []*row
 		for _, f := range l.findings {
 			if isLive(f) {
@@ -724,6 +723,9 @@ func (m *mirror) renderTerm(name, note string) string {
 			for _, f := range sortRows(findings) {
 				lines = append(lines, "- "+recordLine(f, 120))
 			}
+		}
+		if r.Status == "Deprecated" {
+			continue
 		}
 		if used := m.mentions(r.Title); len(used) > 0 {
 			lines = append(lines, "Decisions, requirements and open questions that use the word:")

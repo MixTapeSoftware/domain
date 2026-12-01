@@ -88,6 +88,7 @@ func TestSearchFindsRowsInEveryDatabaseBestMatchFirstAndFiltersNarrowThem(t *tes
 
 func TestTermGivesAGlossaryRowWithTheRowsItLinksToAndRedirectsWordsToAvoid(t *testing.T) {
 	m := withMirror(t, project{})
+	m.mock.Edit("findings", "The old shop keeps a basket for 30 days", mocknotion.Fields{"Status": "Observed", "Checked on": "2026-11-20", "Bounded context": []string{"Ordering"}, "Glossary terms": []string{"Basket"}})
 	order := m.out("term", "order")
 	match(t, order, `(?m)^## Order \(Agreed\) \[Ordering\] · [0-9a-f]{32}\nDefinition: A customer's request to buy`)
 	match(t, order, `(?m)^Events:\n- Order Placed \(Event, Agreed\)[^\n]*\n- Order Cancelled[^\n]*\n- Order Shipped`)
@@ -107,6 +108,9 @@ func TestTermGivesAGlossaryRowWithTheRowsItLinksToAndRedirectsWordsToAvoid(t *te
 	match(t, old, `(?m)^## Basket \(Deprecated\) \[Ordering\] → use Cart`)
 	match(t, old, `(?m)^## Cart \(Agreed\)`)
 	match(t, old, `(?m)^Replaces:\n- Basket \(Deprecated\)`)
+	// A Deprecated row keeps the findings linked to it, though not the rows that use the word.
+	match(t, old, `(?m)^## Basket \(Deprecated\)[^\n]*\n(?:[^#\n][^\n]*\n)*Findings linked to it \(Overturned ones left out\):\n- FND-5 The old shop keeps a basket`)
+	noMatch(t, old, `(?m)^## Basket \(Deprecated\)[^\n]*\n(?:[^#\n][^\n]*\n)*Decisions, requirements and open questions that use the word`)
 
 	missing := m.out("term", "shipments")
 	match(t, missing, `(?m)^No glossary row is named "shipments"\.\nNearest rows:\n- Shipment \(Agreed\)`)

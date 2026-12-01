@@ -65,7 +65,9 @@ func readCache(cfg *config, session string) *sessionCache {
 		return nil
 	}
 	for _, db := range cfg.Databases {
-		if cache.Schemas[db] == nil {
+		// An optional database the config gained during the session (setup run again)
+		// joins at the next full index; until then delta goes on with the rest.
+		if cache.Schemas[db] == nil && !optional[db] {
 			return nil
 		}
 	}
