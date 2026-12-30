@@ -48,15 +48,16 @@ func listed(text string) []string {
 	return lines
 }
 
-func TestSearchFindsRowsInAllFourDatabasesBestMatchFirstAndFiltersNarrowThem(t *testing.T) {
+func TestSearchFindsRowsInEveryDatabaseBestMatchFirstAndFiltersNarrowThem(t *testing.T) {
 	m := withMirror(t, project{})
 	out := m.out("search", "refund")
 	match(t, out, `^# Domain search: "refund"\nFrom the local copy of Notion, synced \d{4}-\d\d-\d\d \d\d:\d\d UTC\.`)
-	match(t, out, `(?m)^4 rows, best match first`)
+	match(t, out, `(?m)^6 rows, best match first`)
 	match(t, out, `(?m)^- Glossary · Refund \(Proposed\) \[Payments\]: Money returned to a customer .* · [0-9a-f]{32}$`)
 	match(t, out, `(?m)^- Decision · ADR-5 Cancelling an order refunds it through Payments · Proposed · Not built \[Ordering, Payments\]: Order Cancelled triggers a Refund`)
 	match(t, out, `(?m)^- Open question · OQ-2 Who approves refunds`)
 	match(t, out, `(?m)^- Requirement · REQ-3 Refund a cancelled order automatically`)
+	match(t, out, `(?m)^- Finding · FND-3 Refunds sit in their own table`)
 
 	// Word endings don't matter, and rows with every word come before rows with one.
 	two := listed(m.out("search", "cancelling orders", "--type", "decisions"))
@@ -81,12 +82,13 @@ func TestSearchFindsRowsInAllFourDatabasesBestMatchFirstAndFiltersNarrowThem(t *
 	equal(t, len(listed(few)), 2)
 
 	match(t, m.out("search", "wibble"), `Nothing matches\.`)
-	match(t, m.out("search", "x", "--type", "bugs"), `^Unknown --type "bugs"`)
+	match(t, m.out("search", "x", "--type", "bugs"), `^Unknown --type "bugs"\. Use glossary, decisions, questions, requirements or findings\.`)
 	match(t, m.out("search"), `^Give text to search for`)
 }
 
 func TestTermGivesAGlossaryRowWithTheRowsItLinksToAndRedirectsWordsToAvoid(t *testing.T) {
 	m := withMirror(t, project{})
+	m.mock.Edit("findings", "The old shop keeps a basket for 30 days", mocknotion.Fields{"Status": "Observed", "Checked on": "2026-11-20", "Bounded context": []string{"Ordering"}, "Glossary terms": []string{"Basket"}})
 	order := m.out("term", "order")
 	match(t, order, `(?m)^## Order \(Agreed\) \[Ordering\] · [0-9a-f]{32}\nDefinition: A customer's request to buy`)
 	match(t, order, `(?m)^Events:\n- Order Placed \(Event, Agreed\)[^\n]*\n- Order Cancelled[^\n]*\n- Order Shipped`)
@@ -95,6 +97,8 @@ func TestTermGivesAGlossaryRowWithTheRowsItLinksToAndRedirectsWordsToAvoid(t *te
 	match(t, order, `(?m)^Decisions, requirements and open questions that use the word:$`)
 	match(t, order, `(?m)^- Decision · ADR-1 Orders can't change once placed`)
 	noMatch(t, order, `One shipment per warehouse`) // superseded decisions are left out
+	match(t, order, `(?m)^Findings linked to it \(Overturned ones left out\):\n- FND-1 Most orders leave in one shipment`)
+	noMatch(t, order, `Finding · `) // a finding is listed because it's linked, not because it uses the word
 
 	avoided := m.out("term", "Trolley")
 	match(t, avoided, `(?m)^"Trolley" is a word to avoid\. Use Cart\.$`)
@@ -104,9 +108,53 @@ func TestTermGivesAGlossaryRowWithTheRowsItLinksToAndRedirectsWordsToAvoid(t *te
 	match(t, old, `(?m)^## Basket \(Deprecated\) \[Ordering\] → use Cart`)
 	match(t, old, `(?m)^## Cart \(Agreed\)`)
 	match(t, old, `(?m)^Replaces:\n- Basket \(Deprecated\)`)
+	// A Deprecated row keeps the findings linked to it, though not the rows that use the word.
+	match(t, old, `(?m)^## Basket \(Deprecated\)[^\n]*\n(?:[^#\n][^\n]*\n)*Findings linked to it \(Overturned ones left out\):\n- FND-5 The old shop keeps a basket`)
+	noMatch(t, old, `(?m)^## Basket \(Deprecated\)[^\n]*\n(?:[^#\n][^\n]*\n)*Decisions, requirements and open questions that use the word`)
 
 	missing := m.out("term", "shipments")
 	match(t, missing, `(?m)^No glossary row is named "shipments"\.\nNearest rows:\n- Shipment \(Agreed\)`)
+}
+
+func TestFindingsAreSearchedWithTheirEvidenceSourceAndDateAndListedOnTheTermsTheyBearOn(t *testing.T) {
+	m := withMirror(t, project{})
+	all := m.out("search", "--type", "findings")
+	match(t, all, `^# Domain search: every row, Findings\n`)
+	equal(t, regexp.MustCompile(`FND-\d`).FindAllString(all, -1), []string{"FND-1", "FND-2", "FND-3", "FND-4"})
+	match(t, all, `(?m)^- Finding · FND-1 Most orders leave in one shipment: 912 of 1,000 in October · Observed · checked 2026-11-12 \[Shipping\]: 912 one shipment, 71 two`)
+
+	// Source and Evidence are searched as well as the title.
+	bySource := listed(m.out("search", "warehouse export"))
+	equal(t, len(bySource), 1)
+	match(t, bySource[0], `FND-1 `)
+	match(t, m.out("search", "payment_id", "--type", "fnd"), `(?m)^- Finding · FND-3 `)
+
+	overturned := m.out("search", "--type", "finding", "--status", "overturned")
+	equal(t, regexp.MustCompile(`FND-\d`).FindAllString(overturned, -1), []string{"FND-2"})
+
+	refund := m.out("term", "refund")
+	match(t, refund, `(?m)^Findings linked to it \(Overturned ones left out\):\n- FND-3 Refunds sit in their own table in the old shop, linked to the payment · Confirmed · checked 2026-11-03 \[Payments\]: refunds\.payment_id`)
+	noMatch(t, refund, `FND-2`)
+
+	// The session index lists the database and its columns, not its rows.
+	full := m.out("full")
+	match(t, full, `(?m)^Findings \(collection://55555555555545558555555555555555\): Finding, FND, Evidence, Source, Checked on, Status, .* Status: Observed, Inferred, Confirmed, Overturned\.`)
+	noMatch(t, full, `FND-`)
+}
+
+func TestAProjectWithoutFindingsWorksAsBeforeAndDoctorSaysHowToAddIt(t *testing.T) {
+	m := withMirror(t, project{without: []string{"findings"}})
+	full := m.out("full")
+	match(t, full, `(?m)^Requirements \(collection://`)
+	noMatch(t, full, `Findings \(collection|Missing:|unavailable`)
+	refund := m.out("search", "refund")
+	match(t, refund, `(?m)^4 rows, best match first`)
+	noMatch(t, refund, `Finding · `)
+	match(t, m.out("search", "--type", "findings"), `Nothing matches\.`)
+	doctor := m.out("--doctor")
+	noMatch(t, doctor, `(?m)^problem`)
+	match(t, doctor, `(?m)^ok {7}no Findings database in the config; running the domain skill's setup again adds it$`)
+	match(t, withMirror(t, project{}).out("--doctor"), `(?m)^ok {7}Findings is reachable \(14 columns\)$`)
 }
 
 func TestGoverningListsTheRowsForAPathAndSaysWhichPatternPutItInABoundedContext(t *testing.T) {
@@ -170,11 +218,13 @@ func TestDeltaCarriesChangedRowsIntoTheMirror(t *testing.T) {
 	m.ask(runOptions{stdin: hookJSON(session, m.dir)}, "full")
 	m.mock.Edit("glossary", "Voucher", mocknotion.Fields{"Kind": "Term", "Status": "Proposed", "Bounded context": "Payments", "Definition": "A code that takes money off an order.", "Refers to": []string{"Order"}})
 	m.mock.Edit("openQuestions", "Who approves refunds above the automatic limit?", mocknotion.Fields{"Status": "Answered"})
+	m.mock.Edit("findings", "Vouchers are rare in the old shop: 3 of 1,000 orders", mocknotion.Fields{"Status": "Observed", "Checked on": "2026-11-30", "Bounded context": []string{"Payments"}, "Glossary terms": []string{"Voucher"}})
 	match(t, m.out("delta", "--session", session, "--force"), `Voucher`)
 	offline := runOptions{apiBase: dead, noToken: true}
 	out := m.ask(offline, "term", "voucher").stdout
 	match(t, out, `(?m)^## Voucher \(Proposed\) \[Payments\]`)
 	match(t, out, `(?m)^Refers to:\n- Order \(Agreed\)`)
+	match(t, out, `(?m)^Findings linked to it \(Overturned ones left out\):\n- FND-5 Vouchers are rare in the old shop`)
 	// Open questions are listed only while Open, as after a full load.
 	noMatch(t, m.ask(offline, "search", "refunds").stdout, `Who approves refunds`)
 }

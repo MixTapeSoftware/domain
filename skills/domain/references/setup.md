@@ -1,6 +1,6 @@
 # Setup
 
-Creates, under a parent Notion page, the dashboard page, the four databases (Glossary, Decisions, Open questions, Requirements), and the Working rules, Context map and Data models pages, all through the Notion MCP. Then it writes the project config and prints the agent instructions snippet.
+Creates, under a parent Notion page, the dashboard page, the five databases (Glossary, Decisions, Open questions, Requirements, Findings), and the Working rules, Context map and Data models pages, all through the Notion MCP. Then it writes the project config and prints the agent instructions snippet.
 
 Setup is safe to run twice: it looks for what already exists under the parent and reuses it. It never deletes, renames or overwrites anything it finds, and a second run against a finished setup creates nothing.
 
@@ -25,7 +25,7 @@ Also ask, or use these defaults if they don't mind: what their regular glossary 
 ## 2. Find what already exists
 
 1. Fetch the parent page. Look for a child page titled "{Product} domain". If there's none, search for that title and check whether a result's parent is the parent page.
-2. If the dashboard exists, fetch it. Its children tell you which of these exist already: databases titled Glossary, Decisions, Open questions and Requirements; pages titled Working rules, Context map and Data models. Fetch each database you find to get its data source ID, and check its schema against `schemas.md` (see "Checking a database" there). Add missing properties with `ADD COLUMN`; report other differences rather than changing them. A Glossary without Refers to, About and Avoid comes from an earlier setup: follow "A Glossary from an earlier setup" in `schemas.md`, which asks the person before it changes Replaces.
+2. If the dashboard exists, fetch it. Its children tell you which of these exist already: databases titled Glossary, Decisions, Open questions, Requirements and Findings; pages titled Working rules, Context map and Data models. Fetch each database you find to get its data source ID, and check its schema against `schemas.md` (see "Checking a database" there). Add missing properties with `ADD COLUMN`; report other differences rather than changing them. A Glossary without Refers to, About and Avoid comes from an earlier setup: follow "A Glossary from an earlier setup" in `schemas.md`, which asks the person before it changes Replaces. A dashboard with the other four databases and no Findings comes from a setup before Findings: Findings is simply missing, and the steps below create it, add its section to the dashboard, and add it to the config and the snippet. The Working rules page exists already, so step 6 leaves it alone: follow "A setup from before Findings" in `schemas.md` to add its Findings section.
 3. Note what's missing. Everything below runs only for what's missing. If nothing is missing, go straight to step 8.
 
 ## 3. Create the dashboard
@@ -38,7 +38,7 @@ The rest of its content comes in step 7, once the databases and pages exist.
 
 ## 4. Create the databases
 
-Follow `schemas.md` exactly: create Decisions, Glossary, Requirements and Open questions in that order, each with the dashboard as parent, adding Decisions' self-relations and the Glossary's links right after each is created, and the Requirements rollup at the end. Use the title and description given there for each database. Keep each data source ID (`collection://…`) and each database URL.
+Follow `schemas.md` exactly: create Decisions, Glossary, Requirements, Open questions and Findings in that order, each with the dashboard as parent, adding Decisions' self-relations, the Glossary's links and Findings' Corrects right after each is created, and the Requirements rollup once Open questions exists. Use the title and description given there for each database. Keep each data source ID (`collection://…`) and each database URL.
 
 - If a unique ID prefix is already used in the workspace, ask the person for another and carry on.
 - If the tool rejects a property type, create the rest, then tell the person exactly which property to add by hand, with its name, type and description.
@@ -96,6 +96,12 @@ What {Product} must do for the people who use it.
 
 <database url="{REQUIREMENTS_DB_URL}" …>Requirements</database>
 
+## Findings
+
+What we have observed about the world {Product} is built for, with the evidence and where it came from.
+
+<database url="{FINDINGS_DB_URL}" …>Findings</database>
+
 ## Context map
 
 A bounded context is a subsystem with clear boundaries and its own vocabulary. The context map shows what happens in each one and how they connect.
@@ -121,7 +127,7 @@ How people and agents read and write all of this.
 
 ## 8. Check the result
 
-Fetch each of the four data sources and check them against `schemas.md`: every property, type, option (in order), description and relation, including the synced properties on the other side (Glossary rows, Enables, Superseded by, Referred to by, Events, Replaced by, Questions) and the Open questions rollup. The MCP shows a unique ID as `auto_increment_id` without its prefix; the prefix shows on the first row's ID (ADR-1). Fetch the dashboard and check that it lists all four databases and the three pages, and that each bounded context has a data model page. Fix what you can; list what the person has to fix by hand.
+Fetch each of the five data sources and check them against `schemas.md`: every property, type, option (in order), description and relation, including the synced properties on the other side (Glossary rows, Enables, Superseded by, Referred to by, Events, Replaced by, Questions, Corrected by, and Findings on the Glossary, Decisions and Open questions) and the Open questions rollup. The MCP shows a unique ID as `auto_increment_id` without its prefix; the prefix shows on the first row's ID (ADR-1). Fetch the dashboard and check that it lists all five databases and the three pages, and that each bounded context has a data model page. Fix what you can; list what the person has to fix by hand.
 
 ## 9. Write the project config
 
@@ -140,7 +146,8 @@ If you're working in the project's repository, write `.domain/config.json` (and 
       "glossary": { "url": "{GLOSSARY_DB_URL}", "dataSourceId": "{GLOSSARY_DS_ID}" },
       "decisions": { "url": "{DECISIONS_DB_URL}", "dataSourceId": "{DECISIONS_DS_ID}" },
       "openQuestions": { "url": "{OPEN_QUESTIONS_DB_URL}", "dataSourceId": "{OPEN_QUESTIONS_DS_ID}" },
-      "requirements": { "url": "{REQUIREMENTS_DB_URL}", "dataSourceId": "{REQUIREMENTS_DS_ID}" }
+      "requirements": { "url": "{REQUIREMENTS_DB_URL}", "dataSourceId": "{REQUIREMENTS_DS_ID}" },
+      "findings": { "url": "{FINDINGS_DB_URL}", "dataSourceId": "{FINDINGS_DS_ID}" }
     }
   },
   "index": { "budgetTokens": 3000, "maxChars": 9500, "deltaIntervalMinutes": 5, "timeoutMs": 3000 },
@@ -156,7 +163,7 @@ The `boundedContexts` keys are the bounded contexts exactly as they're spelled i
 
 Print, in this order:
 
-1. The agent instructions snippet from `agents-snippet.md`, with every placeholder replaced by the real URLs and data source IDs. Check that no `{` is left. Tell the person to paste it into the project's AGENTS.md or CLAUDE.md.
+1. The agent instructions snippet from `agents-snippet.md`, with every placeholder replaced by the real URLs and data source IDs. Check that no `{` is left. Tell the person to paste it into the project's AGENTS.md or CLAUDE.md, replacing the snippet from an earlier setup if there is one.
 2. What setup created and what it found already there, as two short lists.
 3. Anything they have to do by hand, from steps 4, 7 and 8.
 4. "Notion opened each new diagram in split view: switch each to Preview from the block's menu." Name the pages that have diagrams.

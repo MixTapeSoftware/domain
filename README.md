@@ -1,11 +1,12 @@
 # domain
 
-An agent skill, packaged as a plugin for Claude Code and Codex. It sets up and maintains a team's shared language, decisions, open questions and requirements in four linked Notion databases, and teaches coding agents to read them before they name or build anything.
+An agent skill, packaged as a plugin for Claude Code and Codex. It sets up and maintains a team's shared language, decisions, open questions, requirements and findings in five linked Notion databases, and teaches coding agents to read them before they name or build anything.
 
 - **Glossary**: one row per word, event or role, tagged with its bounded context (subsystems with clear boundaries). Rows link to each other: the terms a definition names, the term an event happens to, the old word a term replaced, and the words to avoid for it.
 - **Decisions**: one page per decision, with what was decided and why.
 - **Open questions**: what has to be answered before a requirement can be agreed or a bounded context settled.
 - **Requirements**: what the product must do, stated in plain English and precisely.
+- **Findings**: what the team has observed about the world it builds for (how a legacy system stores something, what a customer's data shows), with the evidence, where it came from and when. A finding links to the decisions, questions and terms that depend on it, so when it turns out wrong, they can be found.
 
 Setup also creates a dashboard and three pages: Working rules, a Context map and Data models.
 
@@ -59,13 +60,13 @@ The skill asks four things before creating anything:
 - whether you're replacing a legacy system.
 
 It then creates:
-- the dashboard page, with the four databases as its children;
+- the dashboard page, with the five databases as its children;
 - every property, with its description written into Notion;
 - the relations between the databases;
 - one Open questions view per bounded context;
 - the Working rules, Context map and Data models pages.
 
-Setup is safe to run twice. It finds what already exists under the parent page and reuses it.
+Setup is safe to run twice. It finds what already exists under the parent page and reuses it. Run it again on a setup from before Findings to add that database; it then prints a new snippet to replace the old one.
 
 When it finishes it:
 - writes `.domain/config.json` in your repository, which holds database IDs and no secrets: commit it;
@@ -102,11 +103,11 @@ bin/domain-index term "Cart"                        # the row, the rows it links
 bin/domain-index governing src/ordering/cancel.ts   # decisions, requirements and open questions for a file
 ```
 
-- `search` matches titles, unique IDs, definitions, summaries and words to avoid. Word endings don't matter ("cancelling" finds "cancelled"), rows with every word come before rows with any, and the title counts most. An ID such as `ADR-8` gives that one row.
-- `term` follows the Glossary's links one step: Replaces, About, Refers to and their other sides. A word listed under Avoid, or a Deprecated term, leads to the term to use.
+- `search` matches titles, unique IDs, definitions, summaries, words to avoid, and a finding's evidence and source. Word endings don't matter ("cancelling" finds "cancelled"), rows with every word come before rows with any, and the title counts most. An ID such as `ADR-8` gives that one row.
+- `term` follows the Glossary's links one step: Replaces, About, Refers to and their other sides, and the findings linked to the term (not the Overturned ones). A word listed under Avoid, or a Deprecated term, leads to the term to use.
 - `governing` maps each path to a bounded context with the globs in `.domain/config.json`, says which glob matched, and lists that bounded context's live rows plus those that span contexts.
 
-They read a local mirror: one SQLite file, `mirror.db`, beside the session caches. `full` rewrites it at session start and `delta` adds the rows it finds changed. A command that finds the mirror missing or older than the delta interval syncs it first. If Notion can't be reached, it answers from the mirror it has and says when that was synced. The mirror holds what the index reads (titles, statuses, definitions, summaries and links), never page bodies, so a page is still fetched by ID before acting on it.
+They read a local mirror: one SQLite file, `mirror.db`, beside the session caches. `full` rewrites it at session start and `delta` adds the rows it finds changed. A command that finds the mirror missing or older than the delta interval syncs it first. If Notion can't be reached, it answers from the mirror it has and says when that was synced. The mirror holds what the index reads (titles, statuses, definitions, summaries, a finding's evidence, source and date, and links), never page bodies, so a page is still fetched by ID before acting on it.
 
 **Delta.** `delta` asks Notion at most once per interval (5 minutes by default), and only for rows edited since its last check. Within the interval it makes no request at all. It prints the lines that changed, or nothing. Per-session state lives outside every repository, in the user's cache directory:
 
@@ -152,7 +153,8 @@ export NOTION_TOKEN=…
       "glossary": { "url": "https://www.notion.so/…", "dataSourceId": "…" },
       "decisions": { "url": "https://www.notion.so/…", "dataSourceId": "…" },
       "openQuestions": { "url": "https://www.notion.so/…", "dataSourceId": "…" },
-      "requirements": { "url": "https://www.notion.so/…", "dataSourceId": "…" }
+      "requirements": { "url": "https://www.notion.so/…", "dataSourceId": "…" },
+      "findings": { "url": "https://www.notion.so/…", "dataSourceId": "…" }
     }
   },
   "index": { "budgetTokens": 3000, "maxChars": 9500, "deltaIntervalMinutes": 5, "timeoutMs": 3000 },
@@ -161,6 +163,8 @@ export NOTION_TOKEN=…
   }
 }
 ```
+
+`findings` is optional, so a config from before Findings keeps working; the other four databases are required.
 
 `tokenEnv` names the environment variable that holds the token. It must contain NOTION: the config is committed, so the program refuses any other name rather than send some other secret to Notion.
 

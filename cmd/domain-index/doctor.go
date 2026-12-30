@@ -99,7 +99,7 @@ func runDoctor(cwd, configFile string) string {
 		}
 		ok(fmt.Sprintf(`token belongs to the integration "%s"`, oneLine(me.Name)))
 		schemas := map[string]*schema{}
-		for _, db := range databases {
+		for _, db := range cfg.Databases {
 			var ds dataSource
 			if err := notion.get("/data_sources/"+cfg.DataSources[db], &ds); err != nil {
 				bad(labels[db] + ": " + err.Error())
@@ -114,6 +114,11 @@ func runDoctor(cwd, configFile string) string {
 			}
 			if len(s.Outdated) > 0 {
 				note(fmt.Sprintf("%s is from an older setup: %s. Running the domain skill's setup again brings it up to date.", labels[db], strings.Join(s.Outdated, "; ")))
+			}
+		}
+		for _, db := range databases {
+			if optional[db] && !contains(cfg.Databases, db) {
+				ok(fmt.Sprintf("no %s database in the config; running the domain skill's setup again adds it", labels[db]))
 			}
 		}
 		if schemas["decisions"] != nil {

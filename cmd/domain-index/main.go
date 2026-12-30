@@ -1,5 +1,5 @@
 // domain-index gives an agent session an index of the team's Notion Glossary,
-// Decisions, Open questions and Requirements.
+// Decisions, Open questions and Requirements. Search and term read Findings too.
 //
 //	domain-index full                  tiers 1 and 2 (SessionStart hook)
 //	domain-index context <name> [...]  tier 2 for the bounded contexts named
@@ -7,7 +7,7 @@
 //	                                   (UserPromptSubmit hook)
 //	domain-index --doctor              explains the setup and what is missing
 //
-// Three more commands answer from a local mirror of the four databases (a SQLite
+// Three more commands answer from a local mirror of the databases (a SQLite
 // file in the cache directory, see store.go):
 //
 //	domain-index search [<text>]        rows matching the text, best first

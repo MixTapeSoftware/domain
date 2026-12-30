@@ -28,16 +28,20 @@ const (
 )
 
 var (
-	databases = []string{"glossary", "decisions", "openQuestions", "requirements"}
+	// Every database the program knows, in the order they're listed. Findings came
+	// later, so a config may leave it out; the other four are required.
+	databases = []string{"glossary", "decisions", "openQuestions", "requirements", "findings"}
+	optional  = map[string]bool{"findings": true}
 	labels    = map[string]string{
 		"glossary":      "Glossary",
 		"decisions":     "Decisions",
 		"openQuestions": "Open questions",
 		"requirements":  "Requirements",
+		"findings":      "Findings",
 	}
-	retired = map[string]bool{"Superseded": true, "Deprecated": true, "Dropped": true}
+	retired = map[string]bool{"Superseded": true, "Deprecated": true, "Dropped": true, "Overturned": true}
 	// The columns the index reads by name, in the order they are asked for.
-	columnKeys  = []string{"bc", "status", "built", "kind", "def", "replaces", "about", "avoid", "refers", "summary"}
+	columnKeys  = []string{"bc", "status", "built", "kind", "def", "replaces", "about", "avoid", "refers", "summary", "evidence", "source", "checked", "terms"}
 	columnNames = map[string]string{
 		"bc":       "Bounded context",
 		"status":   "Status",
@@ -48,15 +52,23 @@ var (
 		"about":    "About",
 		"avoid":    "Avoid",
 		// Read for the local mirror only; the index doesn't print them.
-		"refers":  "Refers to",
-		"summary": "Summary",
+		"refers":   "Refers to",
+		"summary":  "Summary",
+		"evidence": "Evidence",
+		"source":   "Source",
+		"checked":  "Checked on",
+		"terms":    "Glossary terms",
 	}
-	propKeys = append([]string{"title", "uid"}, columnKeys...)
-	required = map[string][]string{
+	// Columns read from one database only, because other databases have a column of
+	// the same name that the program doesn't need (Source and Glossary terms).
+	columnOnlyIn = map[string]string{"evidence": "findings", "source": "findings", "checked": "findings", "terms": "findings"}
+	propKeys     = append([]string{"title", "uid"}, columnKeys...)
+	required     = map[string][]string{
 		"glossary":      {"title", "bc", "status", "def", "kind", "replaces"},
 		"decisions":     {"title", "uid", "bc", "status", "built"},
 		"openQuestions": {"title", "uid", "bc", "status"},
 		"requirements":  {"title", "uid", "bc", "status", "built"},
+		"findings":      {"title", "uid", "bc", "status", "checked"},
 	}
 	// Columns a Glossary from an older setup may not have yet. The index works
 	// without them; --doctor says that running setup again adds them.
@@ -89,6 +101,7 @@ type config struct {
 	DataModels           string
 	Dashboard            string
 	DataSources          map[string]string
+	Databases            []string // the databases this config names, in the order of `databases`
 	Index                indexSettings
 	BoundedContexts      []contextSpec
 	Problems             []string
@@ -376,14 +389,19 @@ func loadConfig(file string) (*config, error) {
 		cfg.TokenEnv = name
 	}
 	for _, db := range databases {
+		entry, named := raw.Notion.Databases[db]
+		if optional[db] && !named {
+			continue
+		}
 		id := ""
-		if s, ok := raw.Notion.Databases[db].DataSourceID.(string); ok {
+		if s, ok := entry.DataSourceID.(string); ok {
 			id = normalizeID(s)
 		}
 		if id == "" {
 			cfg.Problems = append(cfg.Problems, fmt.Sprintf("notion.databases.%s.dataSourceId is missing or not a Notion ID", db))
 		}
 		cfg.DataSources[db] = id
+		cfg.Databases = append(cfg.Databases, db)
 	}
 	for _, name := range raw.BoundedContexts.keys {
 		spec := contextSpec{}
