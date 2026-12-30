@@ -194,3 +194,25 @@ func TestHookConfigurationsRunTheLauncherForBothTools(t *testing.T) {
 	read(&manifest, ".claude-plugin", "plugin.json")
 	equal(t, manifest.Version, strings.TrimSpace(string(version)))
 }
+
+func TestTheLauncherRunsTheProgramForAConfigInTheHomeFolder(t *testing.T) {
+	p := installPlugin(t, same)
+	dir := makeProject(t, project{})
+	moveConfigHome(t, dir)
+	match(t, p.run(filepath.Join(dir, "src", "ordering"), nil, "full"), `^# Domain index: Online Orders`)
+
+	outside, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	worktree := filepath.Join(outside, "parcel")
+	gitIn(t, dir, "worktree", "add", "-q", "-b", "feature/parcel-tracking", worktree)
+	match(t, p.run(worktree, nil, "full"), `^# Domain index: Online Orders`)
+
+	// Under another user's home the project isn't set up, so a hook downloads nothing.
+	q := installPlugin(t, same)
+	equal(t, q.run(dir, []string{"HOME=" + outside}, "full"), "")
+	if exists(filepath.Join(q.cache, "bin")) {
+		t.Error("a hook downloaded the program for a config in someone else's home folder")
+	}
+}

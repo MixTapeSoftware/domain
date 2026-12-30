@@ -93,14 +93,14 @@ func scoreCase(name string, c recallCase, cfg *config, names []string, rows rowS
 
 func recall(args arguments) error {
 	cwd, _ := os.Getwd()
-	file := args.config
+	file, root := args.config, ""
 	if file == "" {
-		file = findConfig(cwd)
+		file, root = findConfig(cwd)
 	}
 	if file == "" {
 		return errors.New("No .domain/config.json found. Pass --config or run from the project.")
 	}
-	cfg, err := loadConfig(file)
+	cfg, err := loadConfig(file, root)
 	if err != nil {
 		return fmt.Errorf("%s: %w", file, err)
 	}

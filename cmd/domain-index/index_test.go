@@ -45,6 +45,8 @@ func TestMain(m *testing.M) {
 		// Keep the tests' session caches out of the real user cache directory. The
 		// program inherits this, so it computes the same per-project folders.
 		os.Setenv("DOMAIN_CACHE_DIR", filepath.Join(tmp, "cache"))
+		// The program reads configs from ~/.domain, so keep the real one out of it.
+		os.Setenv("HOME", filepath.Join(tmp, "home"))
 		os.Unsetenv("DOMAIN_CONFIG")
 		os.Unsetenv("DOMAIN_INDEX_LAUNCHER")
 		shared = mocknotion.New(mocknotion.OnlineOrders())
@@ -664,3 +666,57 @@ func TestRecallScoresTheExampleCases(t *testing.T) {
 }
 
 const dead = "http://127.0.0.1:9/v1"
+
+// moveConfigHome moves a project's config to where setup puts it for a team that
+// keeps it out of the repository, and gives its new path.
+func moveConfigHome(t *testing.T, dir string) string {
+	t.Helper()
+	moved := filepath.Join(os.Getenv("HOME"), ".domain", "projects", dir, "config.json")
+	if err := os.MkdirAll(filepath.Dir(moved), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(dir, ".domain", "config.json"), moved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(dir, ".domain")); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(filepath.Dir(moved)) })
+	return moved
+}
+
+func TestAConfigInTheHomeFolderServesItsProjectAndTheProjectsWorktrees(t *testing.T) {
+	dir := makeProject(t, project{})
+	moved := moveConfigHome(t, dir)
+
+	match(t, run(t, dir, []string{"full"}, runOptions{}).stdout, `^# Domain index: Online Orders`)
+	// Paths are still the project's own, from any folder in it.
+	governing := run(t, filepath.Join(dir, "src", "ordering"), []string{"governing", "cancel.ts", "../../README.md"}, runOptions{}).stdout
+	match(t, governing, `(?m)^src/ordering/cancel\.ts: bounded context Ordering \(matches src/ordering/\*\*\)\.$`)
+	match(t, governing, `(?m)^README\.md: no bounded context in `+regexp.QuoteMeta(moved)+` has a path pattern`)
+	match(t, run(t, dir, []string{"--doctor"}, runOptions{}).stdout, `(?m)^ok +config `+regexp.QuoteMeta(moved)+`$`)
+
+	// A worktree finds it through its main checkout, and works from its own branch.
+	outside, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	worktree := filepath.Join(outside, "parcel")
+	gitIn(t, dir, "worktree", "add", "-q", "-b", "feature/parcel-tracking", worktree)
+	out := run(t, worktree, []string{"full"}, runOptions{}).stdout
+	match(t, out, `^# Domain index: Online Orders`)
+	match(t, out, `## Titles for Shipping \(worked out from the branch name feature/parcel-tracking\)`)
+
+	// Another user's home has nothing for it.
+	equal(t, run(t, dir, []string{"full"}, runOptions{env: []string{"HOME=" + outside}}).stdout, "")
+	match(t, run(t, dir, []string{"search", "cart"}, runOptions{env: []string{"HOME=" + outside}}).stdout, `^No \.domain/config\.json here, or in ~/\.domain/projects for this project`)
+
+	// A config in the project comes first.
+	data, err := os.ReadFile(moved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Mkdir(filepath.Join(dir, ".domain"), 0o755)
+	os.WriteFile(filepath.Join(dir, ".domain", "config.json"), []byte(strings.Replace(string(data), `"Online Orders"`, `"Kept in the repository"`, 1)), 0o644)
+	match(t, run(t, dir, []string{"full"}, runOptions{}).stdout, `^# Domain index: Kept in the repository`)
+}

@@ -19,16 +19,16 @@ func runDoctor(cwd, configFile string) string {
 	out = append(out, "domain-index --doctor")
 	ok(fmt.Sprintf("domain-index for %s/%s", runtime.GOOS, runtime.GOARCH))
 
-	file := configFile
+	file, root := configFile, ""
 	if file == "" {
-		file = findConfig(cwd)
+		file, root = findConfig(cwd)
 	}
 	if file == "" {
-		bad(fmt.Sprintf("no .domain/config.json found from %s up to the repository root", cwd))
+		bad(fmt.Sprintf("no .domain/config.json found from %s up to the repository root, or in ~/.domain/projects for it", cwd))
 		note("Run the domain skill's setup in this project; it writes the config.")
 		return done()
 	}
-	cfg, err := loadConfig(file)
+	cfg, err := loadConfig(file, root)
 	if err != nil {
 		bad(fmt.Sprintf("config %s can't be read: %s", file, err))
 		return done()

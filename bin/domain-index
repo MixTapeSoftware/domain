@@ -31,6 +31,33 @@ unavailable() {
   exit 0
 }
 
+# Whether the checkout at $1 has a config in the home folder, under its real path,
+# as the program looks for it.
+in_home() {
+  [ -n "${HOME:-}" ] || return 1
+  real=$(CDPATH='' cd -- "$1" 2>/dev/null && pwd -P) || return 1
+  [ -f "$HOME/.domain/projects$real/config.json" ]
+}
+
+# The same, or for a git worktree its main checkout's: its .git is a file naming its
+# folder under the main checkout's .git/worktrees.
+home_config() {
+  in_home "$1" && return 0
+  [ -f "$1/.git" ] || return 1
+  gitdir=
+  { read -r gitdir || :; } 2>/dev/null <"$1/.git"
+  gitdir=${gitdir#gitdir: }
+  case $gitdir in
+    "") return 1 ;;
+    /*) ;;
+    *) gitdir="$1/$gitdir" ;;
+  esac
+  case $gitdir in
+    */.git/worktrees/*) in_home "${gitdir%/.git/worktrees/*}" ;;
+    *) return 1 ;;
+  esac
+}
+
 # A hook in a project that isn't set up prints nothing, so it needs nothing either:
 # stop before working out the platform or downloading anything.
 if [ "$mode" = full ] || [ "$mode" = delta ]; then
@@ -38,6 +65,9 @@ if [ "$mode" = full ] || [ "$mode" = delta ]; then
     dir=$PWD
     while [ ! -f "$dir/.domain/config.json" ]; do
       if [ -e "$dir/.git" ] || [ -z "$dir" ]; then
+        if [ -n "$dir" ] && home_config "$dir"; then
+          break
+        fi
         exit 0
       fi
       dir=${dir%/*}

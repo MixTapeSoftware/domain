@@ -20,6 +20,7 @@ Ask for these in one message, and wait for the answers:
 4. **Their issue tracker**, which names the Requirements links column: "Linear tickets", "Jira issues", "GitHub issues", or "Tracker links" if they have none.
 5. **Whether they're replacing a legacy system.** If they are, the Requirements Source column gets a "Legacy system" option, the Data models page gets an "In the legacy system" column, and the rules mention the translation layer.
 6. **A prefix for row IDs**, with your suggestion. Notion numbers each decision, open question, requirement and finding, and an ID prefix can belong to only one database in the whole workspace, so a bare ADR would clash with any other decisions database there, including another product's setup. Setup puts their prefix in front of each: `{PREFIX}-ADR-12`, `{PREFIX}-OQ-3`, `{PREFIX}-REQ-7`, `{PREFIX}-FND-1`. Suggest one made from the product's name, in capitals: the name itself when it's short (Shop → `SHOP`), otherwise an abbreviation or its initials (Marketplace → `MKT`, Ranch Hand → `RH`). It must be 2 to 6 characters, a letter first, then letters, digits or hyphens: Notion allows 10, and `-ADR` takes 4. People type it, so shorter is better. On a second run it's used only for databases this run creates; the others keep theirs.
+7. **Where the project config goes**: in the project, as `.domain/config.json` (suggest this one), or in their home folder, under `~/.domain/projects`. In the project it's committed and shipped with the code, so every teammate's sessions get the index with nothing to set up. It holds Notion URLs and IDs, the product's name and its bounded contexts, and no secrets; a team that doesn't want those in its repository keeps it in the home folder, where it serves only this machine: each teammate who wants the index runs setup once, which finds everything in Notion and only writes their copy. Skip this question if the project already has a config in either place.
 
 Also ask, or use these defaults if they don't mind: what their regular glossary review is called ("the weekly review"); which languages people see the product in besides the one the glossary is written in (none), because each gets a Glossary column for the word users see in it; and which code paths belong to each bounded context (for the project config; propose globs from the repository's folders, such as `src/billing/**`, and let them confirm).
 
@@ -130,7 +131,12 @@ Fetch each of the five data sources and check them against `schemas.md`: every p
 
 ## 9. Write the project config
 
-If you're working in the project's repository, write `.domain/config.json` (and nothing else in the repository). It holds no secrets and is meant to be committed. The index program keeps its cache outside the repository, in the user's cache directory. `tokenEnv` must name a variable with NOTION in it; the program refuses any other. If the file exists, update its Notion values and keep the person's paths, budget and interval.
+If you're working in the project's repository, write the config where the person chose in step 1:
+
+- **In the project**: `.domain/config.json` at the repository's root, and nothing else in the repository. It holds no secrets and is meant to be committed.
+- **In their home folder**: `~/.domain/projects{ROOT}/config.json`, where `{ROOT}` is the main checkout's real path, from `cd "$(git rev-parse --path-format=absolute --git-common-dir)/.." && pwd -P`. For `/Users/sam/src/shop` that's `~/.domain/projects/Users/sam/src/shop/config.json`. Write nothing in the repository. The index finds it from anywhere in that checkout and from its git worktrees. If the checkout moves, the file moves with it to the new path; tell the person so in step 10.
+
+If a config already exists in either place, update it there: its Notion values only, keeping the person's paths, budget and interval. The index program keeps its cache outside the repository, in the user's cache directory. `tokenEnv` must name a variable with NOTION in it; the program refuses any other.
 
 ```json
 {
@@ -163,7 +169,7 @@ The `boundedContexts` keys are the bounded contexts exactly as they're spelled i
 Print, in this order:
 
 1. The agent instructions snippet from `agents-snippet.md`, with every placeholder replaced by the real URLs and data source IDs. Check that no `{` is left. Tell the person to paste it into the project's AGENTS.md or CLAUDE.md, replacing the snippet from an earlier setup if there is one.
-2. What setup created and what it found already there, as two short lists. Give each new database's ID prefix.
+2. What setup created and what it found already there, as two short lists. Give each new database's ID prefix, and the config's path. For one in the home folder, add that it serves only this machine, so each teammate who wants the index runs setup once, and that it has to move if the checkout does.
 3. Anything they have to do by hand, from steps 4, 7 and 8.
 4. "Notion opened each new diagram in split view: switch each to Preview from the block's menu." Name the pages that have diagrams.
 5. For the session index hooks: create a read-only Notion integration (only the "Read content" capability), add it to the dashboard page under ••• → Connections, and put its secret in `NOTION_TOKEN` in their shell profile, never in a file the repository tracks. `sh <plugin>/bin/domain-index --doctor` checks the result. In Codex, they also review and trust the plugin's hooks in `/hooks`.
