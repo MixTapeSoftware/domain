@@ -69,4 +69,4 @@ How the {PRODUCT} team keeps its shared language, decisions, open questions, req
 
 - Property names stay stable: people's views, dashboards and automations depend on them. A rename is a decision, announced to whoever builds on the databases.
 - Rename a select or multi-select option by hand, in Notion's property settings, which keeps the values. Renaming an option through the API clears it from every row that has it.
-- Diagrams are plain Mermaid, so anyone can edit them. Keep them small and top to bottom. A new diagram opens in split view: switch it to Preview from the block's menu.
+- Diagrams are plain Mermaid, so anyone can edit them. Keep them small and top to bottom, never side to side, with one bounded context per row. A new diagram opens in split view: switch it to Preview from the block's menu.

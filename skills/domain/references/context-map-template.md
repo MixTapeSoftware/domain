@@ -37,6 +37,7 @@ What each bounded context stores, one diagram each: <mention url="{DATA_MODELS_U
 ```mermaid
 flowchart TB
   {ONE NODE PER BOUNDED CONTEXT: {BC_ID}["{BC} · not built"]}
+  {ONE LINE STACKING THEM, ONE PER ROW: {BC_ID} ~~~ {BC_ID} ~~~ …, IN THE TEAM'S ORDER}
   {ONE ARROW PER EVENT OR PUBLISHED DATA: {FROM_ID} -- "{Event or data}" --> {TO_ID}}
 ```
 
@@ -50,7 +51,7 @@ flowchart TB
 
 - Change the map when a decision moves a boundary, adds a bounded context, or changes what crosses an edge, and link that decision.
 - Check the page against the code on main: commands, events and what's built. Then update the "Checked against main" line with the commit and the date.
-- Keep diagrams small and top to bottom. Edit a diagram's text in place. A new diagram opens in split view: switch it to Preview from the block's menu.
+- Keep diagrams small and top to bottom, one bounded context per row: never side by side, where Notion shrinks them to fit its column. The `~~~` line stacks them; once arrows join them, order it the way the arrows run, so none points up. Edit a diagram's text in place. A new diagram opens in split view: switch it to Preview from the block's menu.
 - Behavior goes here; what is stored goes on the Data models page.
 ````
 
@@ -114,6 +115,7 @@ flowchart TB
   Ordering["Ordering · partly built"]
   Payments["Payments · not built"]
   Shipping["Shipping · not built"]
+  Catalog ~~~ Ordering ~~~ Shipping ~~~ Payments
   Catalog -- "product prices" --> Ordering
   Ordering -- "Order Placed" --> Payments
   Ordering -- "Order Placed" --> Shipping
