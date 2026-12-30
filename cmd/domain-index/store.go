@@ -310,6 +310,9 @@ func words(text string) []string { return wordPattern.FindAllString(strings.ToLo
 
 var typeGaps = regexp.MustCompile(`[\s_-]+`)
 
+// A unique ID's end: a prefix part and the number. Never holds LIKE's % or _.
+var shortID = regexp.MustCompile(`^\p{L}[\p{L}\p{N}]*-\p{N}+$`)
+
 func resolveType(name string) string {
 	key := typeGaps.ReplaceAllString(strings.ToLower(name), "")
 	for _, db := range databases {
@@ -365,9 +368,16 @@ func (m *mirror) search(text string, f searchFilters) []*row {
 		})
 		return all
 	}
-	// An ID such as ADR-8 names one row; as words it would match every ADR.
-	if exact := m.query("select r.json from rows r where lower(r.uid) = lower(?)"+and, with(strings.TrimSpace(text))...); len(exact) > 0 {
+	// An ID such as SHOP-ADR-8 names one row; as words it would match every ADR.
+	id := strings.TrimSpace(text)
+	if exact := m.query("select r.json from rows r where lower(r.uid) = lower(?)"+and, with(id)...); len(exact) > 0 {
 		return exact
+	}
+	// ADR-8 names it too, without the product's prefix that setup puts in front.
+	if shortID.MatchString(id) {
+		if short := m.query("select r.json from rows r where lower(r.uid) like '%-' || lower(?)"+and, with(id)...); len(short) > 0 {
+			return short
+		}
 	}
 	// Rows with every word first; if there are none, rows with any of them. Each word
 	// also matches as the start of a longer one, and the title counts most.

@@ -17,7 +17,8 @@
 // Flags: --stats      sizes and timings, on stderr
 //
 //	--session ID session to read and write (hooks pass it on stdin)
-//	--config F   project config (default: nearest .domain/config.json)
+//	--config F   project config (default: nearest .domain/config.json, else the
+//	             project's in ~/.domain/projects)
 //	--force      delta: ask Notion even if the interval hasn't passed
 //	--type T, --status S, --context C, --limit N   search: narrow the rows
 //
@@ -231,17 +232,17 @@ func runCommand() {
 		fmt.Fprintf(os.Stderr, "Unknown mode \"%s\". Use full, context <bounded context…>, delta, search, term, governing or --doctor.\n", mode)
 		return
 	}
-	file := args.config
+	file, root := args.config, ""
 	if file == "" {
-		file = findConfig(cwd)
+		file, root = findConfig(cwd)
 	}
 	if file == "" {
 		if asked {
-			write("No .domain/config.json here; run the domain skill's setup first.")
+			write("No .domain/config.json here, or in ~/.domain/projects for this project; run the domain skill's setup first.")
 		}
 		return // not set up in this project: print nothing
 	}
-	cfg, err := loadConfig(file)
+	cfg, err := loadConfig(file, root)
 	if err != nil {
 		write(unavailableLine(fmt.Sprintf("%s can't be read (%s)", file, err)))
 		return

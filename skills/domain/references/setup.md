@@ -18,14 +18,16 @@ Ask for these in one message, and wait for the answers:
 2. **The product's name**: it names the dashboard ("{Product} domain") and goes in the pages.
 3. **Its bounded contexts** (subsystems with clear boundaries), in the order they should appear. Use the names they give, exactly. Never invent bounded contexts and never guess them from the code. If they can't name any yet, stop and suggest they decide them first, for example in an event-storming session.
 4. **Their issue tracker**, which names the Requirements links column: "Linear tickets", "Jira issues", "GitHub issues", or "Tracker links" if they have none.
-5. **Whether they're replacing a legacy system.** If they are, the Requirements Source column gets a "Legacy system" option, the Data models pages get an "In the legacy system" column, and the rules mention the translation layer.
+5. **Whether they're replacing a legacy system.** If they are, the Requirements Source column gets a "Legacy system" option, the Data models page gets an "In the legacy system" column, and the rules mention the translation layer.
+6. **A prefix for row IDs**, with your suggestion. Notion numbers each decision, open question, requirement and finding, and an ID prefix can belong to only one database in the whole workspace, so a bare ADR would clash with any other decisions database there, including another product's setup. Setup puts their prefix in front of each: `{PREFIX}-ADR-12`, `{PREFIX}-OQ-3`, `{PREFIX}-REQ-7`, `{PREFIX}-FND-1`. Suggest one made from the product's name, in capitals: the name itself when it's short (Shop → `SHOP`), otherwise an abbreviation or its initials (Marketplace → `MKT`, Ranch Hand → `RH`). It must be 2 to 6 characters, a letter first, then letters, digits or hyphens: Notion allows 10, and `-ADR` takes 4. People type it, so shorter is better. On a second run it's used only for databases this run creates; the others keep theirs.
+7. **Where the project config goes**: in the project, as `.domain/config.json` (suggest this one), or in their home folder, under `~/.domain/projects`. In the project it's committed and shipped with the code, so every teammate's sessions get the index with nothing to set up. It holds Notion URLs and IDs, the product's name and its bounded contexts, and no secrets; a team that doesn't want those in its repository keeps it in the home folder, where it serves only this machine: each teammate who wants the index runs setup once, which finds everything in Notion and only writes their copy. Skip this question if the project already has a config in either place.
 
 Also ask, or use these defaults if they don't mind: what their regular glossary review is called ("the weekly review"); which languages people see the product in besides the one the glossary is written in (none), because each gets a Glossary column for the word users see in it; and which code paths belong to each bounded context (for the project config; propose globs from the repository's folders, such as `src/billing/**`, and let them confirm).
 
 ## 2. Find what already exists
 
 1. Fetch the parent page. Look for a child page titled "{Product} domain". If there's none, search for that title and check whether a result's parent is the parent page.
-2. If the dashboard exists, fetch it. Its children tell you which of these exist already: databases titled Glossary, Decisions, Open questions, Requirements and Findings; pages titled Working rules, Context map and Data models. Fetch each database you find to get its data source ID, and check its schema against `schemas.md` (see "Checking a database" there). Add missing properties with `ADD COLUMN`; report other differences rather than changing them. A Glossary without Refers to, About and Avoid comes from an earlier setup: follow "A Glossary from an earlier setup" in `schemas.md`, which asks the person before it changes Replaces. A dashboard with the other four databases and no Findings comes from a setup before Findings: Findings is simply missing, and the steps below create it, add its section to the dashboard, and add it to the config and the snippet. The Working rules page exists already, so step 6 leaves it alone: follow "A setup from before Findings" in `schemas.md` to add its Findings section.
+2. If the dashboard exists, fetch it. Its children tell you which of these exist already: databases titled Glossary, Decisions, Open questions, Requirements and Findings; pages titled Working rules, Context map and Data models. Fetch each database you find to get its data source ID, and check its schema against `schemas.md` (see "Checking a database" there). Add missing properties with `ADD COLUMN`; report other differences rather than changing them. A Glossary without Refers to, About and Avoid comes from an earlier setup: follow "A Glossary from an earlier setup" in `schemas.md`, which asks the person before it changes Replaces. A dashboard with the other four databases and no Findings comes from a setup before Findings: Findings is simply missing, and the steps below create it, add its section to the dashboard, and add it to the config and the snippet. The Working rules page exists already, so step 6 leaves it alone: follow "A setup from before Findings" in `schemas.md` to add its Findings section. A Data models page with a child page per bounded context comes from an earlier setup: leave it as it is.
 3. Note what's missing. Everything below runs only for what's missing. If nothing is missing, go straight to step 8.
 
 ## 3. Create the dashboard
@@ -40,7 +42,7 @@ The rest of its content comes in step 7, once the databases and pages exist.
 
 Follow `schemas.md` exactly: create Decisions, Glossary, Requirements, Open questions and Findings in that order, each with the dashboard as parent, adding Decisions' self-relations, the Glossary's links and Findings' Corrects right after each is created, and the Requirements rollup once Open questions exists. Use the title and description given there for each database. Keep each data source ID (`collection://…`) and each database URL.
 
-- If a unique ID prefix is already used in the workspace, ask the person for another and carry on.
+- If the tool says a unique ID prefix is already used in the workspace, ask the person for another `{PREFIX}`, suggesting one, and use it from that database on. Tell them in step 10 which databases ended up with which prefix.
 - If the tool rejects a property type, create the rest, then tell the person exactly which property to add by hand, with its name, type and description.
 
 ## 5. Create the views
@@ -52,12 +54,12 @@ Follow `schemas.md` exactly: create Decisions, Glossary, Requirements, Open ques
 
 Create these as children of the dashboard. Get `{COMMIT}` from `git rev-parse --short main` in the project (or say "not checked against code yet" if there's no repository or no commits), and write `{DATE}` as a date mention, `<date start="YYYY-MM-DD" />`.
 
-The Context map and the data model pages link to each other, so create in this order:
+The Context map and the Data models page link to each other, so create in this order:
 
 1. **Working rules**: the content from `working-rules.md`, with its placeholders filled.
 2. **Context map**, empty for now (content `<p />`), to get its URL.
-3. **Data models**: the index page from `data-models-template.md`, then one child page per bounded context, "{BC} data model", from the same file. At setup a bounded context has no entities yet, so its diagram holds only a Mermaid comment showing the form, for example `%% Add entities in Glossary words, for example: Order ||--|{ Order-line : contains`. That keeps the block valid Mermaid.
-4. **Context map** content: replace the empty page with the skeleton from `context-map-template.md`, one section per bounded context, using the Open questions links from step 5 and the data model pages from step 3. Then add the two linked views at its bottom, as the template says.
+3. **Data models**: one page from `data-models-template.md`, with a section per bounded context, never a child page each. At setup a bounded context has no entities yet, so each section's diagram holds only a Mermaid comment showing the form, for example `%% Add entities in Glossary words, for example: Order ||--|{ Order-line : contains`. That keeps the block valid Mermaid.
+4. **Context map** content: replace the empty page with the skeleton from `context-map-template.md`, one section per bounded context, using the Open questions links from step 5 and the Data models page from step 3. Then add the two linked views at its bottom, as the template says.
 
 ## 7. Fill in the dashboard
 
@@ -110,11 +112,9 @@ A bounded context is a subsystem with clear boundaries and its own vocabulary. T
 
 ## Data models
 
-One conceptual diagram per bounded context, in glossary words:
+One conceptual diagram per bounded context, in glossary words, all on one page.
 
 <page url="{DATA_MODELS_URL}">Data models</page>
-
-{ONE LINE PER BOUNDED CONTEXT: - <mention url="{BC_DATA_MODEL_URL}">{BC} data model</mention>}
 
 ## Working rules
 
@@ -127,11 +127,16 @@ How people and agents read and write all of this.
 
 ## 8. Check the result
 
-Fetch each of the five data sources and check them against `schemas.md`: every property, type, option (in order), description and relation, including the synced properties on the other side (Glossary rows, Enables, Superseded by, Referred to by, Events, Replaced by, Questions, Corrected by, and Findings on the Glossary, Decisions and Open questions) and the Open questions rollup. The MCP shows a unique ID as `auto_increment_id` without its prefix; the prefix shows on the first row's ID (ADR-1). Fetch the dashboard and check that it lists all five databases and the three pages, and that each bounded context has a data model page. Fix what you can; list what the person has to fix by hand.
+Fetch each of the five data sources and check them against `schemas.md`: every property, type, option (in order), description and relation, including the synced properties on the other side (Glossary rows, Enables, Superseded by, Referred to by, Events, Replaced by, Questions, Corrected by, and Findings on the Glossary, Decisions and Open questions) and the Open questions rollup. The MCP shows a unique ID as `auto_increment_id` without its prefix; the prefix shows on the first row's ID (`{PREFIX}-ADR-1`). Fetch the dashboard and check that it lists all five databases and the three pages, and that the Data models page has a section for each bounded context, or, from an earlier setup, a child page each. Fix what you can; list what the person has to fix by hand.
 
 ## 9. Write the project config
 
-If you're working in the project's repository, write `.domain/config.json` (and nothing else in the repository). It holds no secrets and is meant to be committed. The index program keeps its cache outside the repository, in the user's cache directory. `tokenEnv` must name a variable with NOTION in it; the program refuses any other. If the file exists, update its Notion values and keep the person's paths, budget and interval.
+If you're working in the project's repository, write the config where the person chose in step 1:
+
+- **In the project**: `.domain/config.json` at the repository's root, and nothing else in the repository. It holds no secrets and is meant to be committed.
+- **In their home folder**: `~/.domain/projects{ROOT}/config.json`, where `{ROOT}` is the main checkout's real path, from `cd "$(git rev-parse --path-format=absolute --git-common-dir)/.." && pwd -P`. For `/Users/sam/src/shop` that's `~/.domain/projects/Users/sam/src/shop/config.json`. Write nothing in the repository. The index finds it from anywhere in that checkout and from its git worktrees. If the checkout moves, the file moves with it to the new path; tell the person so in step 10.
+
+If a config already exists in either place, update it there: its Notion values only, keeping the person's paths, budget and interval. The index program keeps its cache outside the repository, in the user's cache directory. `tokenEnv` must name a variable with NOTION in it; the program refuses any other.
 
 ```json
 {
@@ -164,7 +169,7 @@ The `boundedContexts` keys are the bounded contexts exactly as they're spelled i
 Print, in this order:
 
 1. The agent instructions snippet from `agents-snippet.md`, with every placeholder replaced by the real URLs and data source IDs. Check that no `{` is left. Tell the person to paste it into the project's AGENTS.md or CLAUDE.md, replacing the snippet from an earlier setup if there is one.
-2. What setup created and what it found already there, as two short lists.
+2. What setup created and what it found already there, as two short lists. Give each new database's ID prefix, and the config's path. For one in the home folder, add that it serves only this machine, so each teammate who wants the index runs setup once, and that it has to move if the checkout does.
 3. Anything they have to do by hand, from steps 4, 7 and 8.
 4. "Notion opened each new diagram in split view: switch each to Preview from the block's menu." Name the pages that have diagrams.
 5. For the session index hooks: create a read-only Notion integration (only the "Read content" capability), add it to the dashboard page under ••• → Connections, and put its secret in `NOTION_TOKEN` in their shell profile, never in a file the repository tracks. `sh <plugin>/bin/domain-index --doctor` checks the result. In Codex, they also review and trust the plugin's hooks in `/hooks`.

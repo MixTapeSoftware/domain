@@ -1,6 +1,6 @@
 # Working rules page
 
-Setup writes the content below to the "Working rules" page, a child of the dashboard. Replace `{PRODUCT}`, `{REVIEW}` (the team's review, for example "the weekly review"), `{TRACKER}` (for example "Linear") and `{LANGUAGES}` (the names of the Glossary's language columns, for example "Spanish" or "Spanish, French"). If the team isn't replacing a legacy system, leave out the sentences marked *(legacy)*. If the product is shown in one language only, leave out the bullet marked *(languages)*. Keep the wording plain: product people and engineers both read it.
+Setup writes the content below to the "Working rules" page, a child of the dashboard. Replace `{PRODUCT}`, `{REVIEW}` (the team's review, for example "the weekly review"), `{TRACKER}` (for example "Linear"), `{PREFIX}` (the prefix for row IDs, for example "SHOP") and `{LANGUAGES}` (the names of the Glossary's language columns, for example "Spanish" or "Spanish, French"). If the team isn't replacing a legacy system, leave out the sentences marked *(legacy)*. If the product is shown in one language only, leave out the bullet marked *(languages)*. Keep the wording plain: product people and engineers both read it.
 
 ---
 
@@ -17,7 +17,7 @@ How the {PRODUCT} team keeps its shared language, decisions, open questions, req
 - Rows link to each other. Refers to links the other glossary rows a Definition names; a word in a Definition that has no row gets a Proposed row first. About links an Event to the term it happens to, so that term's Events lists everything that happens to it.
 - Avoid lists other words people say for the same thing, which the code and the product don't use. A word goes there only when a person has said it means the same thing. When nobody is sure whether a word is another name or a thing of its own, that's an open question. Two words for different things that get mixed up go in the Context map's "Words to keep apart", not here.
 - *(languages)* Each language column ({LANGUAGES}) holds the word users see in that language. Product decides it, and agents leave it empty unless a person gives them the word.
-- The Glossary says what words mean and how they're connected. It holds no attributes, types or cardinality: how entities relate is on the Data models pages, and the tables and columns are in the code.
+- The Glossary says what words mean and how they're connected. It holds no attributes, types or cardinality: how entities relate is on the Data models page, and the tables and columns are in the code.
 - This database is the only copy.
 
 ## Decisions
@@ -26,7 +26,7 @@ How the {PRODUCT} team keeps its shared language, decisions, open questions, req
 - Format: the title is a short statement of the decision. The body is one to three sentences: the context, what was decided, and why.
 - Order: a decision comes after the decisions it depends on, so ADR numbers read in dependency order. Record the premise first. If a premise turns up after the decisions that need it, re-create those pages in order. Gaps in the numbers are fine. Never drop or recreate the ADR property to close a gap.
 - Search the Summary column and titles before proposing a decision. If one already covers it, don't decide it again. If one conflicts, propose a decision that supersedes it rather than a quiet second one.
-- Depends on is only for real dependencies. A "see ADR-x" in a page's text is a dependency and belongs in the property.
+- Depends on is only for real dependencies. A "see {PREFIX}-ADR-x" in a page's text is a dependency and belongs in the property.
 - Only a person marks a decision Accepted.
 - Built says whether what a decision describes exists yet, separately from Status. Agents set it from what they can check in the repository, CI or a deploy. Partly means a "Built so far" section on the page says which part exists, with the date it was checked, and "not confirmed" for anything that couldn't be checked.
 - Optional sections, only when they earn it: Considered options and Consequences.
@@ -48,7 +48,7 @@ How the {PRODUCT} team keeps its shared language, decisions, open questions, req
 - A requirement whose source can't be named isn't recorded.
 - Page body: acceptance criteria first, as a numbered list a test could check; then a Mermaid diagram wherever a picture says it faster (a flow, a state machine, a sequence); no open questions: those are rows in Open questions, linked in Questions.
 - Only a person makes a requirement Agreed, Deferred or Dropped. A replacement is a new page, and the old one becomes Superseded and names it. An Agreed requirement's meaning never changes quietly.
-- Built works as on Decisions. A {TRACKER} ticket links the requirement and states what it changes ("makes REQ-12 true for X"). It doesn't copy the requirement's text.
+- Built works as on Decisions. A {TRACKER} ticket links the requirement and states what it changes ("makes {PREFIX}-REQ-12 true for X"). It doesn't copy the requirement's text.
 
 ## Findings
 
@@ -69,4 +69,4 @@ How the {PRODUCT} team keeps its shared language, decisions, open questions, req
 
 - Property names stay stable: people's views, dashboards and automations depend on them. A rename is a decision, announced to whoever builds on the databases.
 - Rename a select or multi-select option by hand, in Notion's property settings, which keeps the values. Renaming an option through the API clears it from every row that has it.
-- Diagrams are plain Mermaid, so anyone can edit them. Keep them small and top to bottom. A new diagram opens in split view: switch it to Preview from the block's menu.
+- Diagrams are plain Mermaid, so anyone can edit them. Keep them small and top to bottom, never side to side, with one bounded context per row. A new diagram opens in split view: switch it to Preview from the block's menu.

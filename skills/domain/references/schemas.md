@@ -26,7 +26,7 @@ One row per word, event or role. Rows link to each other, so the Glossary is a s
 | Decision record | Relation to Decisions | The decision that changed this row |
 | Changed by / Changed on | Last edited by / Last edited time | |
 
-The links say that two words are connected, and nothing more. The Glossary holds no attributes, types or cardinality: a second schema would drift from the code. How entities relate, and how many of each, is on the Data models pages; the tables and columns are in the code.
+The links say that two words are connected, and nothing more. The Glossary holds no attributes, types or cardinality: a second schema would drift from the code. How entities relate, and how many of each, is on the Data models page; the tables and columns are in the code.
 
 ## Decisions
 
@@ -35,7 +35,7 @@ One page per decision.
 | Property | Type | Description |
 |---|---|---|
 | Decision | Title | Short title of the decision |
-| ADR | Unique ID | Create it with the database: the API can't add an ID property later, and a dropped one can only be restored by hand |
+| ADR | Unique ID, prefix `{PREFIX}-ADR` | Create it with the database: the API can't add an ID property later, and a dropped one can only be restored by hand |
 | Summary | Text | One line, written for search: what was decided and the key terms someone would look for. No rationale |
 | Status | Status: Proposed (default), Accepted, Deprecated, Superseded | Only a person marks a decision Accepted |
 | Built | Select: Not built, Partly, Built | Whether what it describes exists yet. Separate from Status. Empty for a decision that isn't something you build |
@@ -53,7 +53,7 @@ One row per question that has to be answered before a requirement can be agreed 
 | Property | Type | Description |
 |---|---|---|
 | Question | Title | The question, as one sentence |
-| OQ | Unique ID | |
+| OQ | Unique ID, prefix `{PREFIX}-OQ` | |
 | Status | Status: Open (default), Answered, Dropped | Open until answered; Dropped when it no longer matters. Answered and Dropped questions are kept |
 | Answer | Text | The answer, who gave it and when |
 | Answered on | Date | |
@@ -72,7 +72,7 @@ One page per functional requirement: something the product must do for the peopl
 | Property | Type | Description |
 |---|---|---|
 | Requirement | Title | A short name for what the product must do |
-| REQ | Unique ID | |
+| REQ | Unique ID, prefix `{PREFIX}-REQ` | |
 | Plain English | Text | What it means, as simply as possible and with no jargon, so anyone could follow it |
 | Precise statement | Text | The requirement in precise technical English: exact, testable, in glossary terms (Agreed or Proposed) |
 | Source | Select: Interview, Meeting, Product, Customer, Legacy system, Regulation, Engineering, Backlog | What kind of source it came from. Leave out Legacy system if there isn't one |
@@ -96,7 +96,7 @@ The other databases hold choices: the Glossary what a word means, Decisions what
 | Property | Type | Description |
 |---|---|---|
 | Finding | Title | One sentence stating what was observed, specific enough to check: "18 of 81 ranches have no lots", not "lots are rare" |
-| FND | Unique ID | |
+| FND | Unique ID, prefix `{PREFIX}-FND` | |
 | Evidence | Text | The numbers or quotes that support it. Longer evidence (query results, tables, excerpts) goes in the page body |
 | Source | Text | Where it was observed, precisely enough to look again: a table and column, a file path and branch, a URL, or who said it (a teammate by name, anyone else by role) |
 | Checked on | Date | When it was observed, or last checked and found to hold |
@@ -122,7 +122,7 @@ Create the databases in this order, because relations need their target to exist
 - `{BC}`: the team's bounded contexts as options, colors cycling through blue, green, purple, orange, pink, brown, red, yellow. For example `'Catalog':blue, 'Ordering':green, 'Payments':purple`.
 - `{DECISIONS}`, `{GLOSSARY}`, `{REQUIREMENTS}`, `{OPEN_QUESTIONS}`, `{FINDINGS}`: data source IDs from earlier steps, as `collection://…`.
 - `{TRACKER}`: the links column's name, named after the issue tracker: "Linear tickets", "Jira issues", "GitHub issues". "Tracker links" if they have none.
-- Unique ID prefixes `ADR`, `OQ`, `REQ`, `FND`: a prefix can belong to only one data source per workspace. If one is taken, ask the person for another (for example `SHOP-ADR`) and keep the property's name.
+- `{PREFIX}`: the prefix for row IDs the person chose in setup's first step, for example `SHOP`, so that Decisions' IDs read `SHOP-ADR-12`. A unique ID prefix can belong to only one data source per workspace, so never use a bare `ADR`, `OQ`, `REQ` or `FND`. The property names stay ADR, OQ, REQ and FND whatever the prefix.
 - `{SOURCE_LEGACY}`: `'Legacy system':brown, ` when they're replacing a legacy system, otherwise nothing.
 - `{LANGUAGES}`: one line per extra language the product is shown in, named after the language, for example `"Spanish" RICH_TEXT COMMENT 'The word users see in Spanish. Product decides it',`. Nothing when there's only one language.
 
@@ -133,7 +133,7 @@ Title "Decisions". Description: "One page per decision: what was decided and why
 ```sql
 CREATE TABLE (
   "Decision" TITLE COMMENT 'Short title of the decision',
-  "ADR" UNIQUE_ID PREFIX 'ADR' COMMENT 'Create it with the database: the API can''t add an ID property later, and a dropped one can only be restored by hand',
+  "ADR" UNIQUE_ID PREFIX '{PREFIX}-ADR' COMMENT 'Create it with the database: the API can''t add an ID property later, and a dropped one can only be restored by hand',
   "Summary" RICH_TEXT COMMENT 'One line, written for search: what was decided and the key terms someone would look for. No rationale',
   "Status" STATUS('Proposed':yellow:to_do, 'Accepted':green:complete, 'Deprecated':gray:complete, 'Superseded':brown:complete) COMMENT 'Only a person marks a decision Accepted',
   "Built" SELECT('Not built':gray, 'Partly':yellow, 'Built':green) COMMENT 'Whether what it describes exists yet. Separate from Status. Empty for a decision that isn''t something you build',
@@ -189,7 +189,7 @@ Title "Requirements". Description: "One page per functional requirement: somethi
 ```sql
 CREATE TABLE (
   "Requirement" TITLE COMMENT 'A short name for what the product must do',
-  "REQ" UNIQUE_ID PREFIX 'REQ',
+  "REQ" UNIQUE_ID PREFIX '{PREFIX}-REQ',
   "Plain English" RICH_TEXT COMMENT 'What it means, as simply as possible and with no jargon, so anyone could follow it',
   "Precise statement" RICH_TEXT COMMENT 'The requirement in precise technical English: exact, testable, in glossary terms (Agreed or Proposed)',
   "Source" SELECT('Interview':blue, 'Meeting':green, 'Product':purple, 'Customer':orange, {SOURCE_LEGACY}'Regulation':red, 'Engineering':pink, 'Backlog':gray) COMMENT 'What kind of source it came from',
@@ -211,7 +211,7 @@ Title "Open questions". Description: "Questions that have to be answered before 
 ```sql
 CREATE TABLE (
   "Question" TITLE COMMENT 'The question, as one sentence',
-  "OQ" UNIQUE_ID PREFIX 'OQ',
+  "OQ" UNIQUE_ID PREFIX '{PREFIX}-OQ',
   "Status" STATUS('Open':yellow:to_do, 'Answered':green:complete, 'Dropped':gray:complete) COMMENT 'Open until answered; Dropped when it no longer matters. Answered and Dropped questions are kept',
   "Answer" RICH_TEXT COMMENT 'The answer, who gave it and when',
   "Answered on" DATE,
@@ -240,7 +240,7 @@ Title "Findings". Description: "What the team has observed about the world it bu
 ```sql
 CREATE TABLE (
   "Finding" TITLE COMMENT 'One sentence stating what was observed, specific enough to check: "18 of 81 ranches have no lots", not "lots are rare"',
-  "FND" UNIQUE_ID PREFIX 'FND',
+  "FND" UNIQUE_ID PREFIX '{PREFIX}-FND',
   "Evidence" RICH_TEXT COMMENT 'The numbers or quotes that support it. Longer evidence (query results, tables, excerpts) goes in the page body',
   "Source" RICH_TEXT COMMENT 'Where it was observed, precisely enough to look again: a table and column, a file path and branch, a URL, or who said it (a teammate by name, anyone else by role)',
   "Checked on" DATE COMMENT 'When it was observed, or last checked and found to hold',
@@ -282,6 +282,6 @@ The session index reads either form of Replaces, and works without the new colum
 
 ### A setup from before Findings
 
-An earlier version of this file had four databases. When the dashboard has the other four and no Findings, create Findings with step 6 above: it adds a Findings column to the Glossary, Decisions and Open questions as the other side of its relations, and touches nothing else in them. Then, as setup does: add its data source to `.domain/config.json`, update the Working rules page (below), and print the whole snippet again for the person to replace the old one in AGENTS.md or CLAUDE.md, since its Open questions line changes too. The session index works without Findings, and `--doctor` says it's missing.
+An earlier version of this file had four databases. When the dashboard has the other four and no Findings, create Findings with step 6 above, with the prefix the person chose (`{PREFIX}-FND`) even if the other databases' IDs have a bare one: those keep theirs. It adds a Findings column to the Glossary, Decisions and Open questions as the other side of its relations, and touches nothing else in them. Then, as setup does: add its data source to the project config, where setup wrote it (`.domain/config.json`, or under `~/.domain/projects`), update the Working rules page (below), and print the whole snippet again for the person to replace the old one in AGENTS.md or CLAUDE.md, since its Open questions line changes too. The session index works without Findings, and `--doctor` says it's missing.
 
 The Working rules page already exists, and people may have edited it, so never replace it. Fetch it, then add the "Findings" section from `working-rules.md`, with its placeholders filled, after the Requirements section, leaving every other block as it is. Its Open questions section still says a probable answer goes in Answer: show the person that bullet and the new one from `working-rules.md`, and change it only if they agree.

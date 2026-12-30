@@ -235,29 +235,96 @@ func exists(path string) bool {
 	return err == nil
 }
 
-func findConfig(startDir string) string {
+// findConfig gives the project's config and the root of the checkout it's for: the
+// nearest .domain/config.json up to the repository root, or else the one setup
+// keeps in the user's home folder for a team that doesn't want it in the repository.
+func findConfig(startDir string) (file, root string) {
 	if env := os.Getenv("DOMAIN_CONFIG"); env != "" {
 		abs, _ := filepath.Abs(env)
-		return abs
+		return abs, ""
 	}
 	dir, err := filepath.Abs(startDir)
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	for {
 		candidate := filepath.Join(dir, ".domain", "config.json")
 		if exists(candidate) {
-			return candidate
+			return candidate, dir
 		}
 		if exists(filepath.Join(dir, ".git")) {
-			return ""
+			// A git worktree uses its main checkout's.
+			for _, checkout := range []string{dir, mainCheckout(dir)} {
+				if candidate := homeConfig(checkout); candidate != "" && exists(candidate) {
+					return candidate, dir
+				}
+			}
+			return "", ""
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return ""
+			return "", ""
 		}
 		dir = parent
 	}
+}
+
+func homeProjectsDir() string {
+	home, err := os.UserHomeDir()
+	if err != nil || !filepath.IsAbs(home) {
+		return ""
+	}
+	return filepath.Join(home, ".domain", "projects")
+}
+
+// The config in the home folder sits under the checkout's real path:
+// ~/.domain/projects/home/sam/src/shop/config.json for /home/sam/src/shop.
+func homeConfig(checkout string) string {
+	projects := homeProjectsDir()
+	if checkout == "" || projects == "" {
+		return ""
+	}
+	if real, err := filepath.EvalSymlinks(checkout); err == nil {
+		checkout = real
+	}
+	return filepath.Join(projects, checkout, "config.json")
+}
+
+// mainCheckout gives the main checkout of a git worktree, whose .git is a file
+// naming its folder under the main checkout's .git/worktrees, or "".
+func mainCheckout(dir string) string {
+	data, err := os.ReadFile(filepath.Join(dir, ".git"))
+	if err != nil {
+		return ""
+	}
+	gitdir, ok := strings.CutPrefix(strings.TrimSpace(string(data)), "gitdir: ")
+	if !ok {
+		return ""
+	}
+	if !filepath.IsAbs(gitdir) {
+		gitdir = filepath.Join(dir, gitdir)
+	}
+	gitdir = filepath.Clean(gitdir)
+	sep := string(filepath.Separator)
+	if i := strings.LastIndex(gitdir, sep+".git"+sep+"worktrees"+sep); i > 0 {
+		return gitdir[:i]
+	}
+	return ""
+}
+
+// projectRoot gives the checkout a config named directly (--config or
+// DOMAIN_CONFIG) is for.
+func projectRoot(file string) string {
+	dir := filepath.Dir(file)
+	if filepath.Base(dir) == ".domain" {
+		return filepath.Dir(dir)
+	}
+	if projects := homeProjectsDir(); projects != "" {
+		if rel, ok := relativeTo(projects, dir); ok && rel != "" {
+			return string(filepath.Separator) + filepath.FromSlash(rel)
+		}
+	}
+	return dir
 }
 
 // The cache holds only what each session can rebuild from Notion, so it lives in the
@@ -328,7 +395,9 @@ func validTokenEnv(name string) bool {
 	return envVarName.MatchString(name) && hasNotion.MatchString(name)
 }
 
-func loadConfig(file string) (*config, error) {
+// loadConfig reads the config for the checkout at root, or for the one its place
+// names when root is "".
+func loadConfig(file, root string) (*config, error) {
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return nil, errors.New(errCode(err))
@@ -350,10 +419,8 @@ func loadConfig(file string) (*config, error) {
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return nil, err
 	}
-	dir := filepath.Dir(file)
-	root := dir
-	if filepath.Base(dir) == ".domain" {
-		root = filepath.Dir(dir)
+	if root == "" {
+		root = projectRoot(file)
 	}
 	apiBase := os.Getenv("DOMAIN_NOTION_API_BASE")
 	if apiBase == "" {

@@ -53,11 +53,13 @@ In a session in your project, with the Notion MCP connected, ask:
 
 > Use the domain skill to set up our glossary, decisions and requirements in Notion under https://www.notion.so/… (a page you can edit)
 
-The skill asks four things before creating anything:
+The skill asks six things before creating anything:
 - the product's name;
+- a short prefix for row IDs, with a suggestion made from the product's name. Notion lets an ID prefix belong to only one database in a workspace, so IDs read `SHOP-ADR-12`, `SHOP-REQ-7` rather than a bare `ADR-12`;
 - its bounded contexts (it never invents them);
 - your issue tracker, which names the Requirements links column ("Linear tickets", "Jira issues" and so on);
-- whether you're replacing a legacy system.
+- whether you're replacing a legacy system;
+- where the project config goes: in your repository, or in your home folder if you'd rather not ship it with your code.
 
 It then creates:
 - the dashboard page, with the five databases as its children;
@@ -69,7 +71,7 @@ It then creates:
 Setup is safe to run twice. It finds what already exists under the parent page and reuses it. Run it again on a setup from before Findings to add that database; it then prints a new snippet to replace the old one.
 
 When it finishes it:
-- writes `.domain/config.json` in your repository, which holds database IDs and no secrets: commit it;
+- writes the project config, which holds database IDs and no secrets: `.domain/config.json` in your repository, to commit, or `~/.domain/projects/<your checkout's path>/config.json`, which serves that checkout and its git worktrees on your machine only;
 - prints a snippet with the real Notion URLs and data source IDs, for you to paste into the project's `AGENTS.md` or `CLAUDE.md`;
 - reminds you to switch each new Mermaid diagram to Preview from the block's menu, because Notion's API can't choose how a diagram is shown.
 
@@ -103,7 +105,7 @@ bin/domain-index term "Cart"                        # the row, the rows it links
 bin/domain-index governing src/ordering/cancel.ts   # decisions, requirements and open questions for a file
 ```
 
-- `search` matches titles, unique IDs, definitions, summaries, words to avoid, and a finding's evidence and source. Word endings don't matter ("cancelling" finds "cancelled"), rows with every word come before rows with any, and the title counts most. An ID such as `ADR-8` gives that one row.
+- `search` matches titles, unique IDs, definitions, summaries, words to avoid, and a finding's evidence and source. Word endings don't matter ("cancelling" finds "cancelled"), rows with every word come before rows with any, and the title counts most. An ID such as `SHOP-ADR-8` gives that one row, and so does `ADR-8` without the product's prefix.
 - `term` follows the Glossary's links one step: Replaces, About, Refers to and their other sides, and the findings linked to the term (not the Overturned ones). A word listed under Avoid, or a Deprecated term, leads to the term to use.
 - `governing` maps each path to a bounded context with the globs in `.domain/config.json`, says which glob matched, and lists that bounded context's live rows plus those that span contexts.
 
@@ -138,7 +140,7 @@ export NOTION_TOKEN=…
 
 ### Project config
 
-`.domain/config.json`, written by setup:
+`.domain/config.json`, written by setup. A team that keeps it out of its repository has it at `~/.domain/projects/<the checkout's real path>/config.json` instead; the program looks there once it reaches the repository's root without finding one in the project.
 
 ```json
 {
@@ -213,7 +215,7 @@ claude plugin validate .
 
 `domain-index` is written in Go and built into one file per platform (macOS and Linux, Intel and ARM), with SQLite compiled in, so nothing else has to be installed.
 
-- **Download.** `bin/domain-index` downloads the file for your machine from this repository's GitHub release `v<bin/VERSION>`, the first time a session starts in a configured project or an agent runs a command. It keeps it in the cache directory, under `domain-index/bin/`. A hook in a project with no `.domain/config.json` downloads nothing, and `delta` never downloads, so a prompt never waits for it.
+- **Download.** `bin/domain-index` downloads the file for your machine from this repository's GitHub release `v<bin/VERSION>`, the first time a session starts in a configured project or an agent runs a command. It keeps it in the cache directory, under `domain-index/bin/`. A hook in a project with no config, in the project or in `~/.domain/projects`, downloads nothing, and `delta` never downloads, so a prompt never waits for it.
 - **Checksums.** The launcher runs a download only if its SHA-256 matches `bin/checksums.txt`, which is committed with the plugin. What runs is therefore fixed by the plugin commit you installed, not by what a release holds later.
 - **If it can't be downloaded**, the session-start hook says so in one line and exits 0, like every other failure.
 

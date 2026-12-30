@@ -86,6 +86,39 @@ func TestSearchFindsRowsInEveryDatabaseBestMatchFirstAndFiltersNarrowThem(t *tes
 	match(t, m.out("search"), `^Give text to search for`)
 }
 
+func TestSearchFindsAnIDWithOrWithoutTheProductsPrefix(t *testing.T) {
+	// Setup puts the product's prefix in front of every ID, since Notion lets a
+	// prefix belong to only one database in a workspace.
+	fixture := mocknotion.OnlineOrders()
+	for _, db := range fixture.Schemas {
+		for i, p := range db.Properties {
+			if p.Type == "unique_id" {
+				db.Properties[i].Extra = "SHOP-" + p.Extra
+			}
+		}
+	}
+	mock, address := startMock(t, fixture)
+	// As words, ADR-1 would also match ADR-10, and a decision with a number starting with 1.
+	mock.Edit("decisions", "Hold stock for 15 minutes at checkout", mocknotion.Fields{"Status": "Proposed", "Summary": "Stock is held for 15 minutes while the customer pays."})
+	m := &mirrored{t, makeProject(t, project{}), mock, address}
+	equal(t, len(listed(m.out("search", "adr 1"))) > 1, true)
+
+	for _, id := range []string{"SHOP-ADR-8", "shop-adr-8", "ADR-8", " adr-8 "} {
+		out := m.out("search", id)
+		match(t, out, `(?m)^1 row`)
+		match(t, out, `(?m)^- Decision · SHOP-ADR-8 Allow split shipments`)
+	}
+	for _, id := range []string{"FND-1", "OQ-1", "REQ-1", "ADR-1"} {
+		out := m.out("search", id)
+		match(t, out, `(?m)^1 row`)
+		match(t, out, `(?m)^- [A-Z][a-z ]+ · SHOP-`+id+` `)
+	}
+	// The short form holds whole parts of the ID only: DR-8 is two words, not an ID.
+	equal(t, listed(m.out("search", "DR-8")), listed(m.out("search", "dr 8")))
+	// A filter still applies to an ID.
+	match(t, m.out("search", "ADR-8", "--type", "requirements"), `(?m)^0 rows`)
+}
+
 func TestTermGivesAGlossaryRowWithTheRowsItLinksToAndRedirectsWordsToAvoid(t *testing.T) {
 	m := withMirror(t, project{})
 	m.mock.Edit("findings", "The old shop keeps a basket for 30 days", mocknotion.Fields{"Status": "Observed", "Checked on": "2026-11-20", "Bounded context": []string{"Ordering"}, "Glossary terms": []string{"Basket"}})
