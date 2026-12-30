@@ -1,4 +1,0 @@
-b54a1ccb15d4f99a39269a99011af0b92420152f1763cddbab6a4d44a73b0e3c  domain-index-darwin-amd64
-23c538faa1ef03be58a943ec7f716004aa6767d573b7f87edbdde54ddc79ea7e  domain-index-darwin-arm64
-b36ed0d8796e2b03445a46c8549dbbad225f677206d60c019fb63b813f78bdc5  domain-index-linux-amd64
-aa3314d9324f0364264fd62dde566fd335814dd943374d45dfa9efa3ece29353  domain-index-linux-arm64
