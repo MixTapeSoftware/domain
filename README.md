@@ -53,8 +53,9 @@ In a session in your project, with the Notion MCP connected, ask:
 
 > Use the domain skill to set up our glossary, decisions and requirements in Notion under https://www.notion.so/… (a page you can edit)
 
-The skill asks four things before creating anything:
+The skill asks five things before creating anything:
 - the product's name;
+- a short prefix for row IDs, with a suggestion made from the product's name. Notion lets an ID prefix belong to only one database in a workspace, so IDs read `SHOP-ADR-12`, `SHOP-REQ-7` rather than a bare `ADR-12`;
 - its bounded contexts (it never invents them);
 - your issue tracker, which names the Requirements links column ("Linear tickets", "Jira issues" and so on);
 - whether you're replacing a legacy system.
@@ -103,7 +104,7 @@ bin/domain-index term "Cart"                        # the row, the rows it links
 bin/domain-index governing src/ordering/cancel.ts   # decisions, requirements and open questions for a file
 ```
 
-- `search` matches titles, unique IDs, definitions, summaries, words to avoid, and a finding's evidence and source. Word endings don't matter ("cancelling" finds "cancelled"), rows with every word come before rows with any, and the title counts most. An ID such as `ADR-8` gives that one row.
+- `search` matches titles, unique IDs, definitions, summaries, words to avoid, and a finding's evidence and source. Word endings don't matter ("cancelling" finds "cancelled"), rows with every word come before rows with any, and the title counts most. An ID such as `SHOP-ADR-8` gives that one row, and so does `ADR-8` without the product's prefix.
 - `term` follows the Glossary's links one step: Replaces, About, Refers to and their other sides, and the findings linked to the term (not the Overturned ones). A word listed under Avoid, or a Deprecated term, leads to the term to use.
 - `governing` maps each path to a bounded context with the globs in `.domain/config.json`, says which glob matched, and lists that bounded context's live rows plus those that span contexts.
 

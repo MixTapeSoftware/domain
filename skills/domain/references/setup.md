@@ -19,6 +19,7 @@ Ask for these in one message, and wait for the answers:
 3. **Its bounded contexts** (subsystems with clear boundaries), in the order they should appear. Use the names they give, exactly. Never invent bounded contexts and never guess them from the code. If they can't name any yet, stop and suggest they decide them first, for example in an event-storming session.
 4. **Their issue tracker**, which names the Requirements links column: "Linear tickets", "Jira issues", "GitHub issues", or "Tracker links" if they have none.
 5. **Whether they're replacing a legacy system.** If they are, the Requirements Source column gets a "Legacy system" option, the Data models pages get an "In the legacy system" column, and the rules mention the translation layer.
+6. **A prefix for row IDs**, with your suggestion. Notion numbers each decision, open question, requirement and finding, and an ID prefix can belong to only one database in the whole workspace, so a bare ADR would clash with any other decisions database there, including another product's setup. Setup puts their prefix in front of each: `{PREFIX}-ADR-12`, `{PREFIX}-OQ-3`, `{PREFIX}-REQ-7`, `{PREFIX}-FND-1`. Suggest one made from the product's name, in capitals: the name itself when it's short (Shop → `SHOP`), otherwise an abbreviation or its initials (Marketplace → `MKT`, Ranch Hand → `RH`). It must be 2 to 6 characters, a letter first, then letters, digits or hyphens: Notion allows 10, and `-ADR` takes 4. People type it, so shorter is better. On a second run it's used only for databases this run creates; the others keep theirs.
 
 Also ask, or use these defaults if they don't mind: what their regular glossary review is called ("the weekly review"); which languages people see the product in besides the one the glossary is written in (none), because each gets a Glossary column for the word users see in it; and which code paths belong to each bounded context (for the project config; propose globs from the repository's folders, such as `src/billing/**`, and let them confirm).
 
@@ -40,7 +41,7 @@ The rest of its content comes in step 7, once the databases and pages exist.
 
 Follow `schemas.md` exactly: create Decisions, Glossary, Requirements, Open questions and Findings in that order, each with the dashboard as parent, adding Decisions' self-relations, the Glossary's links and Findings' Corrects right after each is created, and the Requirements rollup once Open questions exists. Use the title and description given there for each database. Keep each data source ID (`collection://…`) and each database URL.
 
-- If a unique ID prefix is already used in the workspace, ask the person for another and carry on.
+- If the tool says a unique ID prefix is already used in the workspace, ask the person for another `{PREFIX}`, suggesting one, and use it from that database on. Tell them in step 10 which databases ended up with which prefix.
 - If the tool rejects a property type, create the rest, then tell the person exactly which property to add by hand, with its name, type and description.
 
 ## 5. Create the views
@@ -127,7 +128,7 @@ How people and agents read and write all of this.
 
 ## 8. Check the result
 
-Fetch each of the five data sources and check them against `schemas.md`: every property, type, option (in order), description and relation, including the synced properties on the other side (Glossary rows, Enables, Superseded by, Referred to by, Events, Replaced by, Questions, Corrected by, and Findings on the Glossary, Decisions and Open questions) and the Open questions rollup. The MCP shows a unique ID as `auto_increment_id` without its prefix; the prefix shows on the first row's ID (ADR-1). Fetch the dashboard and check that it lists all five databases and the three pages, and that each bounded context has a data model page. Fix what you can; list what the person has to fix by hand.
+Fetch each of the five data sources and check them against `schemas.md`: every property, type, option (in order), description and relation, including the synced properties on the other side (Glossary rows, Enables, Superseded by, Referred to by, Events, Replaced by, Questions, Corrected by, and Findings on the Glossary, Decisions and Open questions) and the Open questions rollup. The MCP shows a unique ID as `auto_increment_id` without its prefix; the prefix shows on the first row's ID (`{PREFIX}-ADR-1`). Fetch the dashboard and check that it lists all five databases and the three pages, and that each bounded context has a data model page. Fix what you can; list what the person has to fix by hand.
 
 ## 9. Write the project config
 
@@ -164,7 +165,7 @@ The `boundedContexts` keys are the bounded contexts exactly as they're spelled i
 Print, in this order:
 
 1. The agent instructions snippet from `agents-snippet.md`, with every placeholder replaced by the real URLs and data source IDs. Check that no `{` is left. Tell the person to paste it into the project's AGENTS.md or CLAUDE.md, replacing the snippet from an earlier setup if there is one.
-2. What setup created and what it found already there, as two short lists.
+2. What setup created and what it found already there, as two short lists. Give each new database's ID prefix.
 3. Anything they have to do by hand, from steps 4, 7 and 8.
 4. "Notion opened each new diagram in split view: switch each to Preview from the block's menu." Name the pages that have diagrams.
 5. For the session index hooks: create a read-only Notion integration (only the "Read content" capability), add it to the dashboard page under ••• → Connections, and put its secret in `NOTION_TOKEN` in their shell profile, never in a file the repository tracks. `sh <plugin>/bin/domain-index --doctor` checks the result. In Codex, they also review and trust the plugin's hooks in `/hooks`.

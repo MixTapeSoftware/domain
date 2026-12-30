@@ -1,6 +1,6 @@
 # Working rules page
 
-Setup writes the content below to the "Working rules" page, a child of the dashboard. Replace `{PRODUCT}`, `{REVIEW}` (the team's review, for example "the weekly review"), `{TRACKER}` (for example "Linear") and `{LANGUAGES}` (the names of the Glossary's language columns, for example "Spanish" or "Spanish, French"). If the team isn't replacing a legacy system, leave out the sentences marked *(legacy)*. If the product is shown in one language only, leave out the bullet marked *(languages)*. Keep the wording plain: product people and engineers both read it.
+Setup writes the content below to the "Working rules" page, a child of the dashboard. Replace `{PRODUCT}`, `{REVIEW}` (the team's review, for example "the weekly review"), `{TRACKER}` (for example "Linear"), `{PREFIX}` (the prefix for row IDs, for example "SHOP") and `{LANGUAGES}` (the names of the Glossary's language columns, for example "Spanish" or "Spanish, French"). If the team isn't replacing a legacy system, leave out the sentences marked *(legacy)*. If the product is shown in one language only, leave out the bullet marked *(languages)*. Keep the wording plain: product people and engineers both read it.
 
 ---
 
@@ -26,7 +26,7 @@ How the {PRODUCT} team keeps its shared language, decisions, open questions, req
 - Format: the title is a short statement of the decision. The body is one to three sentences: the context, what was decided, and why.
 - Order: a decision comes after the decisions it depends on, so ADR numbers read in dependency order. Record the premise first. If a premise turns up after the decisions that need it, re-create those pages in order. Gaps in the numbers are fine. Never drop or recreate the ADR property to close a gap.
 - Search the Summary column and titles before proposing a decision. If one already covers it, don't decide it again. If one conflicts, propose a decision that supersedes it rather than a quiet second one.
-- Depends on is only for real dependencies. A "see ADR-x" in a page's text is a dependency and belongs in the property.
+- Depends on is only for real dependencies. A "see {PREFIX}-ADR-x" in a page's text is a dependency and belongs in the property.
 - Only a person marks a decision Accepted.
 - Built says whether what a decision describes exists yet, separately from Status. Agents set it from what they can check in the repository, CI or a deploy. Partly means a "Built so far" section on the page says which part exists, with the date it was checked, and "not confirmed" for anything that couldn't be checked.
 - Optional sections, only when they earn it: Considered options and Consequences.
@@ -48,7 +48,7 @@ How the {PRODUCT} team keeps its shared language, decisions, open questions, req
 - A requirement whose source can't be named isn't recorded.
 - Page body: acceptance criteria first, as a numbered list a test could check; then a Mermaid diagram wherever a picture says it faster (a flow, a state machine, a sequence); no open questions: those are rows in Open questions, linked in Questions.
 - Only a person makes a requirement Agreed, Deferred or Dropped. A replacement is a new page, and the old one becomes Superseded and names it. An Agreed requirement's meaning never changes quietly.
-- Built works as on Decisions. A {TRACKER} ticket links the requirement and states what it changes ("makes REQ-12 true for X"). It doesn't copy the requirement's text.
+- Built works as on Decisions. A {TRACKER} ticket links the requirement and states what it changes ("makes {PREFIX}-REQ-12 true for X"). It doesn't copy the requirement's text.
 
 ## Findings
 
