@@ -1,15 +1,14 @@
 {
   "name": "domain",
-  "version": "0.2.0",
-  "description": "Keeps a team's glossary, decision log, open questions and requirements in linked Notion databases, sets them up, and gives each session an index of them.",
+  "version": "0.3.0",
+  "description": "Keeps a team's glossary, decision log, open questions and requirements in linked Notion databases, sets them up, and teaches agents to read them first.",
   "author": { "name": "Chad Fennell" },
   "keywords": ["glossary", "ubiquitous-language", "adr", "decisions", "requirements", "notion", "domain-driven-design"],
   "skills": "./skills/",
-  "hooks": "./hooks/codex-hooks.json",
   "interface": {
     "displayName": "Domain",
     "shortDescription": "Glossary, decisions and requirements in Notion",
-    "longDescription": "Sets up and maintains a Glossary, Decisions log, Open questions and Requirements in Notion, teaches agents to read them before naming or building anything, and injects an index of them into each session.",
+    "longDescription": "Sets up and maintains a Glossary, Decisions log, Open questions and Requirements in Notion, and teaches agents to read them before naming or building anything.",
     "category": "Productivity",
     "capabilities": ["Read", "Write"],
     "defaultPrompt": [

@@ -1,9 +1,8 @@
 {
   "name": "domain",
   "displayName": "Domain",
-  "version": "0.2.0",
-  "description": "Keeps a team's glossary, decision log, open questions and requirements in linked Notion databases, sets them up, and gives each session an index of them.",
+  "version": "0.3.0",
+  "description": "Keeps a team's glossary, decision log, open questions and requirements in linked Notion databases, sets them up, and teaches agents to read them first.",
   "author": { "name": "Chad Fennell" },
-  "keywords": ["glossary", "ubiquitous-language", "adr", "decisions", "requirements", "notion", "domain-driven-design"],
-  "network": { "hosts": ["api.notion.com", "github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"] }
+  "keywords": ["glossary", "ubiquitous-language", "adr", "decisions", "requirements", "notion", "domain-driven-design"]
 }

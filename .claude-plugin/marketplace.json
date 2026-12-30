@@ -6,7 +6,7 @@
     {
       "name": "domain",
       "source": "./",
-      "description": "Keeps a team's glossary, decision log, open questions and requirements in linked Notion databases, and gives each session an index of them."
+      "description": "Keeps a team's glossary, decision log, open questions and requirements in linked Notion databases, and teaches agents to read them first."
     }
   ]
 }
