@@ -24,7 +24,7 @@ Nothing loads the databases for you, so look before you name, decide or build an
 2. Query these data sources through the Notion MCP, filtered by Bounded context to yours and Spans contexts:
    - Glossary: Agreed and Proposed rows, with Term, Definition and Avoid. Include Outside the system here.
    - Open questions: rows that are Open.
-   - Decisions and Requirements: titles, Status and Built, leaving out Superseded, Deferred and Dropped rows.
+   - Decisions and Requirements: titles, Status and Built, leaving out Deprecated, Superseded, Deferred and Dropped rows.
 3. Fetch the full page before acting on a decision or requirement. A title or summary isn't enough.
 
 If the MCP has no query tool, or it refuses, search within the data source instead and fetch the rows that match. Search can miss rows, so say that you searched rather than listed them.

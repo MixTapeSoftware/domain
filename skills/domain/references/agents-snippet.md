@@ -22,7 +22,7 @@ The glossary, decisions, open questions, requirements and findings of {PRODUCT} 
 |---|---|
 | {PATHS} | {BC} |
 
-At the start of domain work, find your bounded context in the table above. Through the Notion MCP, query its Agreed and Proposed glossary terms, Open questions, Decisions and Requirements, plus the rows tagged Spans contexts. Fetch the full page before acting on a decision or requirement. If the MCP isn't connected, say so and stop.
+At the start of domain work, find your bounded context in the table above. Through the Notion MCP, query its Agreed and Proposed glossary terms, Open questions, Decisions and Requirements, plus the rows tagged Spans contexts. Leave out Deprecated, Superseded, Deferred and Dropped rows. Fetch the full page before acting on a decision or requirement. If the MCP isn't connected, say so and stop.
 
 Before naming anything in code (a class, type, table, field, event, endpoint or UI label), even in a one-line change:
 1. Query the Glossary for the concept, filtered by Bounded context to yours, Spans contexts and Outside the system, looking in Avoid as well as Term.

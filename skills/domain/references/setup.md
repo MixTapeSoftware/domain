@@ -132,7 +132,7 @@ Fetch each of the five data sources and check them against `schemas.md`: every p
 
 Print, in this order:
 
-1. The agent instructions snippet from `agents-snippet.md`, with every placeholder replaced by the real URLs and data source IDs. Check that no `{` is left. Tell the person to paste it into the project's AGENTS.md or CLAUDE.md, replacing the snippet from an earlier setup if there is one. If they'd rather not commit Notion URLs and IDs, it can go in a personal instructions file instead, such as `CLAUDE.local.md` kept out of git; each teammate then adds their own.
+1. The agent instructions snippet from `agents-snippet.md`, with every placeholder replaced by the real URLs and data source IDs. Check that no `{` is left. Tell the person to paste it into the project's AGENTS.md or CLAUDE.md, replacing the snippet from an earlier setup if there is one. If they'd rather not commit Notion URLs and IDs, it can go in a personal instructions file kept out of git instead, and each teammate then adds their own. In Claude Code that's `CLAUDE.local.md`. In Codex it's `AGENTS.override.md`, which Codex reads instead of the `AGENTS.md` in the same folder, so it needs a copy of what's in that file too.
 2. What setup created and what it found already there, as two short lists. Give each new database's ID prefix.
 3. Anything they have to do by hand, from steps 4, 7 and 8.
 4. "Notion opened each new diagram in split view: switch each to Preview from the block's menu." Name the pages that have diagrams.
