@@ -127,7 +127,7 @@ How people and agents read and write all of this.
 
 ## 8. Check the result
 
-Fetch each of the five data sources and check them against `schemas.md`: every property, type, option (in order), description and relation, including the synced properties on the other side (Glossary rows, Enables, Superseded by, Referred to by, Events, Replaced by, Questions, Corrected by, and Findings on the Glossary, Decisions and Open questions) and the Open questions rollup. The MCP shows a unique ID as `auto_increment_id` without its prefix; the prefix shows on the first row's ID (`{PREFIX}-ADR-1`). Fetch the dashboard and check that it lists all five databases and the three pages, and that the Data models page has a section for each bounded context. Fix what you can; list what the person has to fix by hand.
+Fetch each of the five data sources and check them against `schemas.md`: every property, type, option (in order), description and relation, including the synced properties on the other side (Glossary rows, Enables, Superseded by, Referred to by, Events, Replaced by, Questions, Corrected by, and Findings on the Glossary, Decisions and Open questions) and the Open questions rollup. The MCP shows a unique ID as `auto_increment_id` without its prefix; the prefix shows on the first row's ID (`{PREFIX}-ADR-1`). Fetch the dashboard and check that it lists all five databases and the three pages, and that the Data models page has a section for each bounded context, or, from an earlier setup, a child page each. Fix what you can; list what the person has to fix by hand.
 
 ## 9. Write the project config
 
