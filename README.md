@@ -80,14 +80,6 @@ At the start of domain work, an agent finds its bounded context in the code path
 
 This depends on the agent following its instructions: nothing puts the rows into a session automatically.
 
-## Upgrading from 0.2
-
-Version 0.2 had a program, `domain-index`, that put an index into each session. It needed a Notion API token, which many people can't create without an admin, so it's gone. To upgrade a project:
-
-1. Run setup again. It reuses everything in Notion and prints a new snippet; replace the old one with it.
-2. Delete `.domain/config.json`, or the project's folder under `~/.domain/projects`.
-3. Remove `NOTION_TOKEN` and its Notion integration, if you made them only for this plugin.
-
 ## Claude Code and Codex
 
 | | Claude Code | Codex |
