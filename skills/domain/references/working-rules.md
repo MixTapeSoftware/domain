@@ -17,7 +17,7 @@ How the {PRODUCT} team keeps its shared language, decisions, open questions, req
 - Rows link to each other. Refers to links the other glossary rows a Definition names; a word in a Definition that has no row gets a Proposed row first. About links an Event to the term it happens to, so that term's Events lists everything that happens to it.
 - Avoid lists other words people say for the same thing, which the code and the product don't use. A word goes there only when a person has said it means the same thing. When nobody is sure whether a word is another name or a thing of its own, that's an open question. Two words for different things that get mixed up go in the Context map's "Words to keep apart", not here.
 - *(languages)* Each language column ({LANGUAGES}) holds the word users see in that language. Product decides it, and agents leave it empty unless a person gives them the word.
-- The Glossary says what words mean and how they're connected. It holds no attributes, types or cardinality: how entities relate is on the Data models pages, and the tables and columns are in the code.
+- The Glossary says what words mean and how they're connected. It holds no attributes, types or cardinality: how entities relate is on the Data models page, and the tables and columns are in the code.
 - This database is the only copy.
 
 ## Decisions

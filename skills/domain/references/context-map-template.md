@@ -27,7 +27,7 @@ This page runs on two words. A **command** starts a workflow: something a person
 <callout icon="🧱" color="gray_bg">
 **Data models**
 
-{ONE LINE PER BOUNDED CONTEXT: - <mention url="{BC_DATA_MODEL_URL}">{BC} data model</mention>}
+What each bounded context stores, one diagram each: <mention url="{DATA_MODELS_URL}">Data models</mention>
 </callout>
 </column>
 </columns>
@@ -100,7 +100,7 @@ Open questions
 |---|---|---|
 | Nothing recorded yet | | |
 
-Data model: <mention url="{BC_DATA_MODEL_URL}">{BC} data model</mention>
+Data model: the {BC} section of <mention url="{DATA_MODELS_URL}">Data models</mention>
 ````
 
 ## Worked example (for reference only)

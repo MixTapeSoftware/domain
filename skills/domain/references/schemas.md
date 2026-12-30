@@ -26,7 +26,7 @@ One row per word, event or role. Rows link to each other, so the Glossary is a s
 | Decision record | Relation to Decisions | The decision that changed this row |
 | Changed by / Changed on | Last edited by / Last edited time | |
 
-The links say that two words are connected, and nothing more. The Glossary holds no attributes, types or cardinality: a second schema would drift from the code. How entities relate, and how many of each, is on the Data models pages; the tables and columns are in the code.
+The links say that two words are connected, and nothing more. The Glossary holds no attributes, types or cardinality: a second schema would drift from the code. How entities relate, and how many of each, is on the Data models page; the tables and columns are in the code.
 
 ## Decisions
 

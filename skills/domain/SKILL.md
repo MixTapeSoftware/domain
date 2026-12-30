@@ -62,7 +62,7 @@ Whenever you add a row or change a Definition:
 4. Leave a language column empty unless a person gives you the word. Which word users see in another language is product's call.
 5. For a rename, the old word stays as a Deprecated row and the new row's Replaces links to it.
 
-The links say that two words are connected, and nothing more. Never add attributes, types or cardinality to the Glossary: how entities relate and how many of each is on the Data models pages, and the tables and columns are in the code.
+The links say that two words are connected, and nothing more. Never add attributes, types or cardinality to the Glossary: how entities relate and how many of each is on the Data models page, and the tables and columns are in the code.
 
 ## Decisions
 
@@ -121,3 +121,4 @@ A finding is something observed about the world the product is built for: how a 
 - Fetch a database's data source before writing to it, and use its exact property names.
 - Mermaid diagrams are plain Mermaid code blocks, kept small (few nodes, labels of a few words) and drawn top to bottom, because Notion scales them down to its narrow column. Notion opens a new diagram in split view and the API can't change that: after creating or recreating one, tell the person to switch it to Preview from the block's menu. To change a diagram, edit its text in place rather than replacing the block; that may keep the view they chose, but it isn't guaranteed, so say so.
 - When you fill in a page, keep its existing headings and structure. The Context map and Data models pages carry a "Checked" line: update it when you check them against the code.
+- Data models holds every bounded context's diagram on one page, a section each. Once it holds more than about 50 entities, ask the person whether to split it into a child page per bounded context, as `references/data-models-template.md` describes.
